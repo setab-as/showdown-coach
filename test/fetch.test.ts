@@ -136,6 +136,49 @@ test('nothing found explains why', async t => {
     'No public Gen 9 OU replays found for someone. Only battles saved as public replays can be read.');
 });
 
+test('only short games says none reached turn 5', async t => {
+  const found = await run(await tempDir(t), fakeSite({ replays: [replay(2, 4), replay(1, 1)] }).fetchJson);
+  assert.deepEqual(found.games, []);
+  assert.equal(found.notice, 'someone has public Gen 9 OU replays, but none reached turn 5.');
+});
+
+test('when every download fails only the skipped replays are mentioned', async t => {
+  const site = fakeSite({ replays: [replay(2), replay(1)], down: url => !url.includes('search.json') });
+  const found = await run(await tempDir(t), site.fetchJson);
+  assert.deepEqual(found.games, []);
+  assert.equal(found.notice, 'Skipped 2 replays that could not be downloaded.');
+});
+
+test('pauses between requests but not before the first', async t => {
+  const site = fakeSite({ replays: [replay(2), replay(1)] });
+  const dir = await tempDir(t);
+  const times: number[] = [];
+  const start = performance.now();
+  await findGames({
+    user: 'someone', count: 10, dir, pauseMs: 200,
+    fetchJson: url => { times.push(performance.now()); return site.fetchJson(url); },
+  });
+  assert.equal(times.length, 3);
+  assert.ok(times[0]! - start < 150, 'paused before the first request');
+  // A little under 200, because timers may fire a touch early.
+  assert.ok(times[1]! - times[0]! >= 190, 'no pause before the second request');
+  assert.ok(times[2]! - times[1]! >= 190, 'no pause before the third request');
+});
+
+test('failing partway with nothing to add says so', async t => {
+  let gone = false;
+  const site = fakeSite({
+    replays: [replay(2), replay(1)],
+    down: url => {
+      if (url.endsWith('gen9ou-1.json')) gone = true;
+      return gone;
+    },
+  });
+  const found = await run(await tempDir(t), site.fetchJson);
+  assert.deepEqual(ids(found.games), ['gen9ou-2']);
+  assert.equal(found.notice, 'Could not reach Showdown, and no saved games were found to fill in.');
+});
+
 test('Showdown is down', async t => {
   const dir = await tempDir(t);
   for (const r of [replay(1), replay(3), replay(2), replay(4, 4), replay(5, 5, ['x', 'y'])]) await save(dir, r);
@@ -143,14 +186,14 @@ test('Showdown is down', async t => {
   await writeFile(join(dir, 'other.json'), '{"something":"else"}');
   const found = await run(dir, fakeSite({ replays: [], down: () => true }).fetchJson, 2);
   assert.deepEqual(ids(found.games), ['gen9ou-3', 'gen9ou-2']);
-  assert.ok(found.notice?.startsWith('Could not reach Showdown'));
+  assert.equal(found.notice, 'Could not reach Showdown. Added 2 saved games.');
 });
 
 test('Showdown is down and nothing is saved', async t => {
   const dir = join(await tempDir(t), 'missing');
   const found = await run(dir, fakeSite({ replays: [], down: () => true }).fetchJson);
   assert.deepEqual(found.games, []);
-  assert.ok(found.notice?.startsWith('Could not reach Showdown'));
+  assert.equal(found.notice, 'Could not reach Showdown, and no saved games were found to fill in.');
 });
 
 test('failing partway keeps what was fetched and tops up with saved games', async t => {
@@ -168,5 +211,5 @@ test('failing partway keeps what was fetched and tops up with saved games', asyn
   });
   const found = await run(dir, site.fetchJson, 2);
   assert.deepEqual(ids(found.games), ['gen9ou-3', 'gen9ou-1']);
-  assert.ok(found.notice?.startsWith('Could not reach Showdown'));
+  assert.equal(found.notice, 'Could not reach Showdown. Added 1 saved game.');
 });

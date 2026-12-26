@@ -117,17 +117,21 @@ export async function findGames(options: {
   if (offline) {
     const fetched = new Set(games.map(game => game.id));
     const saved = (await savedGames(dir, user)).filter(game => !fetched.has(game.id));
-    games.push(...saved.slice(0, count - games.length));
+    const added = saved.slice(0, count - games.length);
+    games.push(...added);
     games.sort((a, b) => b.uploadtime - a.uploadtime);
-    notices.push(games.length
-      ? 'Could not reach Showdown, so saved games are used where needed.'
-      : `Could not reach Showdown, and no saved games were found for ${user}.`);
+    notices.push(added.length
+      ? `Could not reach Showdown. Added ${added.length} saved ${added.length === 1 ? 'game' : 'games'}.`
+      : 'Could not reach Showdown, and no saved games were found to fill in.');
   }
   if (skipped) {
     notices.push(`Skipped ${skipped} ${skipped === 1 ? 'replay' : 'replays'} that could not be downloaded.`);
   }
-  if (!games.length && !offline) {
-    notices.push(`No public Gen 9 OU replays found for ${user}. Only battles saved as public replays can be read.`);
+  if (!games.length && !offline && !skipped) {
+    // `seen` is empty only when the search itself returned nothing.
+    notices.push(seen.size
+      ? `${user} has public Gen 9 OU replays, but none reached turn 5.`
+      : `No public Gen 9 OU replays found for ${user}. Only battles saved as public replays can be read.`);
   }
   return { games, notice: notices.join(' ') || null };
 }
