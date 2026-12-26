@@ -11,7 +11,16 @@
     "report": "node src/cli.ts"
   },
   "dependencies": {
-    "@pkmn/dex": "0.11.3"
+    "@fulllifegames/eval-engine": "1.2.3",
+    "@fulllifegames/replay-core": "1.2.3",
+    "@pkmn/client": "0.7.5",
+    "@pkmn/data": "0.11.3",
+    "@pkmn/dex": "0.11.3",
+    "@pkmn/mods": "0.11.3",
+    "@pkmn/protocol": "0.7.5",
+    "@pkmn/sim": "0.11.3",
+    "@pkmn/smogon": "0.6.4",
+    "@smogon/calc": "0.12.0"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
