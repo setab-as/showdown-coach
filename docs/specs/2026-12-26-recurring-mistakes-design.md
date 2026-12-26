@@ -1,8 +1,8 @@
 # showdown-coach: recurring mistakes report
 
 Date: 2026-12-26
-Status: approved 2026-12-26. Revised the same day after the [engine trial](../engine-trial.md); the
-revision is waiting for approval.
+Status: approved 2026-12-26. Revised after the [engine trial](../engine-trial.md) and approved again the
+same day.
 
 Items marked **(my call)** were not discussed. They are proposals to correct while reading.
 
