@@ -87,7 +87,7 @@ export async function priceTurn({ board, turn, side, played, habits, sleepClause
   const result = await search(board, {
     ...autoTurnSettings(faintedFraction, false), ...shared,
     keepPlayed: played.p1 || played.p2 ? played : undefined,
-    // The search for a forced win only moves the score, which is not used here, and stops by the clock.
+    // The search for a forced win only moves the overall score, which is not used here.
     prove: false,
   });
 
