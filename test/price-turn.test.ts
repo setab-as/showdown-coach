@@ -27,7 +27,7 @@ EVs: 252 SpA / 4 SpD / 252 Spe
 Timid Nature
 - Shadow Ball
 - Draco Meteor
-- Flamethrower
+- Light Screen
 - U-turn
 `;
 const log = `|gametype|singles
@@ -70,9 +70,8 @@ const log = `|gametype|singles
 |switch|p2a: Garganacl|Garganacl|100/100
 |turn|3
 |
-|move|p1a: Dragapult|Shadow Ball|p2a: Garganacl
-|-resisted|p2a: Garganacl
-|-damage|p2a: Garganacl|90/100
+|move|p1a: Dragapult|Light Screen|p1a: Dragapult
+|-sidestart|p1: PlayerOne|move: Light Screen
 |move|p2a: Garganacl|Salt Cure|p1a: Dragapult
 |-damage|p1a: Dragapult|80/100
 |-start|p1a: Dragapult|Salt Cure
@@ -80,6 +79,13 @@ const log = `|gametype|singles
 |-damage|p1a: Dragapult|68/100|[from] Salt Cure
 |upkeep
 |turn|4
+|
+|move|p1a: Dragapult|Shadow Ball|p2a: Garganacl
+|-resisted|p2a: Garganacl
+|-damage|p2a: Garganacl|90/100
+|move|p2a: Garganacl|Salt Cure|p1a: Dragapult
+|-damage|p1a: Dragapult|0 fnt
+|faint|p1a: Dragapult
 |
 |win|PlayerTwo`;
 const replay = {
@@ -90,7 +96,7 @@ const seen = parseReplayLogWithObservations(log);
 const teams = await buildTeams({
   log, seen, side: 'p1', teamText: team, data: { usage: null, topTera: new Map(), published: [], notices: [] },
 });
-const boards = await rebuildTurns({ replay, teams, seen, turns: [1, 2, 3] });
+const boards = await rebuildTurns({ replay, teams, seen, turns: [1, 2, 3, 4] });
 const game = readGame(replay, 'p1', team);
 
 /** The habit with this fix on `number`, priced as if the turn had gone like `played`. */
@@ -135,6 +141,14 @@ test('a fix that was not a legal choice drops the turn, and only that habit', as
   const priced = await price(2, { p1: move('Draco Meteor'), p2: null, prevented: { p2: 'faint' } },
     { kind: 'switch' }, { kind: 'move', moveIds: ['shadowball'] });
   assert.deepEqual(priced.map(turn => turn.fix.kind), ['move']);
+});
+
+test('a legal fix that would do nothing keeps the turn, without a price', async () => {
+  // Light Screen is already up, so the engine leaves it out of its options.
+  const [pointless] = await price(4, { p1: move('Shadow Ball'), p2: move('Salt Cure') },
+    { kind: 'move', moveIds: ['lightscreen'] });
+  assert.deepEqual([pointless!.playedLabel, pointless!.fixLabel, pointless!.cost, pointless!.costExpected],
+    ['Shadow Ball', null, null, null]);
 });
 
 test('the opponent never acted: priced against the expected replies only', async () => {

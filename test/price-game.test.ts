@@ -16,13 +16,15 @@ const habit = (id: HabitId, turn: number, pokemon: string, fix: Fix): HabitTurn 
 const stayedIn = habit('stayed-in', 10, 'Iron Valiant', { kind: 'switch' });
 const teraHeld = habit('tera-held', 10, 'Iron Valiant', { kind: 'tera' });
 const stopped = habit('stayed-in', 12, 'Latios', { kind: 'switch' });
+// Choice Specs hold Latios to the Psychic Noise it used the turn before.
+const lockedOut = habit('skipped-removal', 12, 'Latios', { kind: 'move', moveIds: ['aurasphere'] });
 const switchedIn = habit('bad-switch-in', 15, 'Glimmora', { kind: 'other' });
 const noSuchMove = habit('skipped-removal', 15, 'Latios', { kind: 'move', moveIds: ['defog'] });
 const neverActed = habit('stayed-in', 19, 'Scizor', { kind: 'switch' });
 const pastTheEnd = [
   habit('stayed-in', 30, 'Latios', { kind: 'switch' }), habit('hit-immunity', 30, 'Latios', { kind: 'other' }),
 ];
-const habits = [stayedIn, teraHeld, stopped, switchedIn, noSuchMove, neverActed, ...pastTheEnd];
+const habits = [stayedIn, teraHeld, stopped, lockedOut, switchedIn, noSuchMove, neverActed, ...pastTheEnd];
 
 const price = (some: HabitTurn[]) => priceGame({
   replay, game, habits: some, teamText, pricedWith: 'test settings',
@@ -33,7 +35,7 @@ const find = ({ habit: id, turn }: HabitTurn) => priced.turns.find(each => each.
 
 test('every habit turn comes back once, except where the fix was not a legal choice', () => {
   const asHabit = ({ playedLabel, fixLabel, cost, costExpected, ...rest }: typeof priced.turns[number]) => rest;
-  assert.deepEqual(priced.turns.map(asHabit), habits.filter(each => each !== noSuchMove));
+  assert.deepEqual(priced.turns.map(asHabit), habits.filter(each => each !== noSuchMove && each !== lockedOut));
 });
 
 test('prices are plausible', () => {
