@@ -10,6 +10,8 @@ const gambit = mon('Kingambit', ['Dark', 'Steel']);
 const lando = mon('Landorus-Therian', ['Ground', 'Flying']);
 const slowking = mon('Slowking-Galar', ['Poison', 'Psychic']);   // beats Iron Valiant only
 const braviary = mon('Braviary', ['Normal', 'Flying']);
+const blissey = mon('Blissey', ['Normal']);
+const milotic = mon('Milotic', ['Water']);
 const zamazenta = mon('Zamazenta', ['Fighting']);
 
 const move = (id: string, tera = false): PlayedAction => ({ kind: 'move', id, tera });
@@ -64,6 +66,15 @@ const cases: Case[] = [
   ['Stellar does not change what a Pokémon resists', [ko], [member(valiant, 'Stellar')], ['stayed-in@1']],
   ['knocked out before moving still counts as staying in', [{ played: none }], plain, ['stayed-in@1']],
   ['Revival Blessing does not switch out', [{ played: move('revivalblessing') }], plain, ['stayed-in@1']],
+  ['a fixed-damage attack is no type threat',
+    [{ own: gambit, bench: [lando], opposing: { ...blissey, shown: ['seismictoss'] } }], plain, []],
+  ['Tera cannot soften fixed damage',
+    [{ own: gambit, bench: [lando], opposing: blissey, played: none, fainted: 'Kingambit', faintedTo: 'seismictoss' }],
+    [member(gambit, 'Flying')], []],
+  ['an attack of changing type is passed over for a later provable Tera chance',
+    [{ ...ko, faintedTo: 'terablast' }, ko], plain, ['stayed-in@1', 'stayed-in@2', 'tera-held@2']],
+  ['Freeze-Dry threatens a Water type',
+    [{ own: milotic, opposing: { ...braviary, shown: ['freezedry'] } }], plain, ['stayed-in@1']],
   ['hazards never set', [{ own: lando }, { own: lando }], rocks, ['skipped-hazards@1']],
   ['one turn is no chance to set hazards', [{ own: lando }], rocks, []],
   ['hazards set later', [{ own: lando }, { own: lando }, { own: lando, played: move('stealthrock') }], rocks, []],

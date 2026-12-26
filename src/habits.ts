@@ -6,6 +6,12 @@ const dex = Dex.forGen(9);
 const HAZARD_MOVES = ['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'ceaselessedge', 'stoneaxe'];
 const REMOVAL_MOVES = ['rapidspin', 'mortalspin', 'defog', 'tidyup', 'courtchange'];
 const SAFE_HP = 25;
+// Attacks the type chart does not decide: fixed or returned damage, one-hit knock-outs.
+const FIXED_DAMAGE_MOVES = ['seismictoss', 'nightshade', 'ruination', 'superfang', 'counter', 'mirrorcoat',
+  'metalburst', 'comeuppance', 'endeavor', 'finalgambit', 'fissure', 'guillotine', 'horndrill', 'sheercold'];
+// Attacks whose real type depends on the user or the field, so the dex type proves nothing.
+const CHANGING_TYPE_MOVES = ['terablast', 'terastarstorm', 'weatherball', 'terrainpulse', 'ivycudgel',
+  'ragingbull', 'revelationdance', 'judgment'];
 // Setup moves the dex lists no `boosts` for, because their code applies them.
 // Curse only counts for a user that is not Ghost type.
 const UNLISTED_BOOSTING_MOVES = ['bellydrum', 'curse', 'tidyup', 'takeheart', 'stockpile', 'stuffcheeks'];
@@ -15,13 +21,20 @@ function effectiveness(type: string, types: string[]): number {
   return dex.getImmunity(type, types) ? 2 ** dex.getEffectiveness(type, types) : 0;
 }
 
+/** Damage multiplier of an attack, or null when the type chart cannot tell. */
+function attackEffectiveness(moveId: string, types: string[]): number | null {
+  const move = dex.moves.get(moveId);
+  if (move.category === 'Status') return null;
+  if (FIXED_DAMAGE_MOVES.includes(move.id) || CHANGING_TYPE_MOVES.includes(move.id)) return null;
+  const multiplier = effectiveness(move.type, types);
+  // Freeze-Dry hits Water for 2 where Ice would hit for 0.5.
+  return move.id === 'freezedry' && types.includes('Water') ? multiplier * 4 : multiplier;
+}
+
 /** Judged only by what the player could see: its types and the attacks it has shown. */
 function beats(opposing: Mon, target: Mon): boolean {
-  const shownAttackTypes = opposing.shown
-    .map(id => dex.moves.get(id))
-    .filter(move => move.category !== 'Status')
-    .map(move => move.type);
-  return [...opposing.types, ...shownAttackTypes].some(type => effectiveness(type, target.types) > 1);
+  return opposing.types.some(type => effectiveness(type, target.types) > 1)
+    || opposing.shown.some(id => (attackEffectiveness(id, target.types) ?? 0) > 1);
 }
 
 function switchesOut(moveId: string): boolean {
@@ -94,9 +107,9 @@ function heldTera(game: Game): HabitTurn | null {
     const teraType = game.team.find(member => member.species === own.species)?.teraType;
     // Stellar leaves the Pokémon's defensive types as they were.
     if (!teraType || teraType === 'Stellar') continue;
-    const attackType = dex.moves.get(faintedTo).type;
-    const before = effectiveness(attackType, own.types);
-    if (before > 0 && effectiveness(attackType, [teraType]) <= before / 2) {
+    const before = attackEffectiveness(faintedTo, own.types);
+    const after = attackEffectiveness(faintedTo, [teraType]);
+    if (before !== null && after !== null && before > 0 && after <= before / 2) {
       return habitTurn('tera-held', turn, own.species, { kind: 'tera' });
     }
   }
