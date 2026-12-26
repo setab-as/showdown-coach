@@ -35,7 +35,8 @@ const rocks = [member(lando, 'Ghost', ['stealthrock', 'uturn'])];
 const defog = [member(lando, 'Ghost', ['defog', 'uturn'])];
 const ko = { played: none, fainted: 'Iron Valiant', faintedTo: 'sludgebomb' };
 
-const cases: [string, Partial<GameTurn>[], TeamMember[], string[]][] = [
+type Case = [string, Partial<GameTurn>[], TeamMember[], string[]];
+const cases: Case[] = [
   ['stayed in against a type that beats it', [{}], plain, ['stayed-in@1']],
   ['stayed in against a move already shown',
     [{ own: gambit, bench: [lando], opposing: { ...braviary, shown: ['closecombat'] } }], plain, ['stayed-in@1']],
@@ -71,6 +72,12 @@ const cases: [string, Partial<GameTurn>[], TeamMember[], string[]][] = [
   ['hazards removed later',
     [{ own: lando, ownHazards: ['spikes'] }, { own: lando, ownHazards: ['spikes'], played: move('defog') }], defog, []],
   ['set up in front of something that beats it', [{ played: move('calmmind') }], plain, ['bad-setup@1', 'stayed-in@1']],
+  ...['tidyup', 'takeheart', 'stockpile', 'stuffcheeks'].map((id): Case =>
+    [`${id} is a setup move`, [{ played: move(id) }], plain, ['bad-setup@1', 'stayed-in@1']]),
+  ['Curse is a setup move for a non-Ghost', [{ played: move('curse') }], plain, ['bad-setup@1', 'stayed-in@1']],
+  ['Curse is no setup move for a Ghost',
+    [{ own: mon('Marshadow', ['Fighting', 'Ghost']), played: move('curse') }], plain, ['stayed-in@1']],
+  ['setting up with Tera is allowed', [{ played: move('calmmind', true) }], plain, []],
   ['attacked into an immunity', [{ own: lando, played: move('earthpower'), immune: true }], plain, ['hit-immunity@1']],
 ];
 for (const [name, turns, team, expected] of cases) {

@@ -6,6 +6,9 @@ const dex = Dex.forGen(9);
 const HAZARD_MOVES = ['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'ceaselessedge', 'stoneaxe'];
 const REMOVAL_MOVES = ['rapidspin', 'mortalspin', 'defog', 'tidyup', 'courtchange'];
 const SAFE_HP = 25;
+// Setup moves the dex lists no `boosts` for, because their code applies them.
+// Curse only counts for a user that is not Ghost type.
+const UNLISTED_BOOSTING_MOVES = ['bellydrum', 'curse', 'tidyup', 'takeheart', 'stockpile', 'stuffcheeks'];
 
 /** Damage multiplier of an attacking type against a Pokémon of these types. */
 function effectiveness(type: string, types: string[]): number {
@@ -26,8 +29,9 @@ function switchesOut(moveId: string): boolean {
   return moveId !== 'revivalblessing' && Boolean(dex.moves.get(moveId).selfSwitch);
 }
 
-function isBoostingMove(moveId: string): boolean {
-  if (moveId === 'bellydrum') return true;
+function isBoostingMove(moveId: string, user: Mon): boolean {
+  if (moveId === 'curse' && user.types.includes('Ghost')) return false;
+  if (UNLISTED_BOOSTING_MOVES.includes(moveId)) return true;
   const move = dex.moves.get(moveId);
   return move.category === 'Status'
     && ['self', 'allies', 'adjacentAllyOrSelf'].includes(move.target)
@@ -67,7 +71,7 @@ function turnHabits(turn: GameTurn, previous: GameTurn | undefined): HabitTurn[]
     }
   }
 
-  if (move && threatened && isBoostingMove(move)) {
+  if (move && !played.tera && threatened && isBoostingMove(move, own)) {
     found.push(habitTurn('bad-setup', turn, own.species, { kind: 'not-setup' }));
   }
   if (move && turn.immune) {
