@@ -1,0 +1,128 @@
+{
+  "battles": 568176,
+  "pokemon": {
+    "Great Tusk": {
+      "count": 324982,
+      "abilities": {
+        "Protosynthesis": 1
+      },
+      "items": {
+        "Heavy-Duty Boots": 0.278,
+        "Booster Energy": 0.2715,
+        "Rocky Helmet": 0.2039,
+        "Leftovers": 0.0986,
+        "Choice Scarf": 0.0635
+      },
+      "teraTypes": {
+        "Steel": 0.2542,
+        "Ice": 0.1293,
+        "Fighting": 0.1111,
+        "Ghost": 0.1026,
+        "Ground": 0.0937
+      },
+      "spreads": {
+        "Jolly:0/252/4/0/0/252": 0.2317,
+        "Jolly:0/252/0/0/4/252": 0.1739,
+        "Jolly:252/4/0/0/0/252": 0.1292,
+        "Jolly:4/252/0/0/0/252": 0.0922,
+        "Jolly:248/4/4/0/0/252": 0.0875
+      },
+      "moves": {
+        "Headlong Rush": 0.9471,
+        "Rapid Spin": 0.9119,
+        "Ice Spinner": 0.834,
+        "Stealth Rock": 0.4017,
+        "Close Combat": 0.3283
+      },
+      "teammates": {
+        "Gholdengo": 0.29,
+        "Roaring Moon": 0.2602,
+        "Kingambit": 0.2352,
+        "Dragonite": 0.2137,
+        "Raging Bolt": 0.2084
+      }
+    },
+    "Gholdengo": {
+      "count": 262098,
+      "abilities": {
+        "Good as Gold": 1
+      },
+      "items": {
+        "Air Balloon": 0.3572,
+        "Choice Scarf": 0.3289,
+        "Rocky Helmet": 0.1078,
+        "Shuca Berry": 0.039,
+        "Metal Coat": 0.0315
+      },
+      "teraTypes": {
+        "Fairy": 0.4646,
+        "Steel": 0.1646,
+        "Ghost": 0.1382,
+        "Flying": 0.1043,
+        "Fighting": 0.0681
+      },
+      "spreads": {
+        "Timid:0/0/0/252/4/252": 0.2781,
+        "Timid:4/0/0/252/0/252": 0.1093,
+        "Bold:248/0/196/0/0/64": 0.0752,
+        "Timid:0/0/4/252/0/252": 0.0611,
+        "Bold:252/0/196/0/0/60": 0.0511
+      },
+      "moves": {
+        "Shadow Ball": 0.8407,
+        "Make It Rain": 0.6829,
+        "Recover": 0.5843,
+        "Nasty Plot": 0.5814,
+        "Trick": 0.3382
+      },
+      "teammates": {
+        "Dragonite": 0.3496,
+        "Roaring Moon": 0.3197,
+        "Great Tusk": 0.3084,
+        "Zamazenta": 0.3015,
+        "Glimmora": 0.2551
+      }
+    },
+    "Roaring Moon": {
+      "count": 171924,
+      "abilities": {
+        "Protosynthesis": 1
+      },
+      "items": {
+        "Booster Energy": 0.7762,
+        "Choice Band": 0.1306,
+        "Choice Scarf": 0.0282,
+        "Heavy-Duty Boots": 0.0141,
+        "Loaded Dice": 0.0117
+      },
+      "teraTypes": {
+        "Ground": 0.3825,
+        "Flying": 0.3798,
+        "Ghost": 0.0555,
+        "Dragon": 0.0436,
+        "Steel": 0.0432
+      },
+      "spreads": {
+        "Jolly:0/252/0/0/4/252": 0.2807,
+        "Jolly:0/252/4/0/0/252": 0.1491,
+        "Adamant:0/252/0/0/4/252": 0.088,
+        "Adamant:36/104/252/0/0/116": 0.0577,
+        "Jolly:36/220/0/0/0/252": 0.0427
+      },
+      "moves": {
+        "Knock Off": 0.9537,
+        "Dragon Dance": 0.8238,
+        "Earthquake": 0.6999,
+        "Acrobatics": 0.4733,
+        "Roost": 0.2985
+      },
+      "teammates": {
+        "Gholdengo": 0.3675,
+        "Zamazenta": 0.347,
+        "Ogerpon-Wellspring": 0.3276,
+        "Great Tusk": 0.318,
+        "Glimmora": 0.3149
+      }
+    }
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "Venusaur": {
+    "Sun Sweeper": {
+      "moves": [
+        "Growth",
+        "Giga Drain",
+        "Weather Ball",
+        [
+          "Sludge Bomb",
+          "Earth Power",
+          "Earthquake"
+        ]
+      ],
+      "ability": "Chlorophyll",
+      "item": "Life Orb",
+      "nature": [
+        "Timid",
+        "Naive"
+      ],
+      "evs": {
+        "def": 4,
+        "spa": 252,
+        "spe": 252
+      },
+      "teratypes": [
+        "Fire",
+        "Ground"
+      ]
+    }
+  },
+  "Clefable": {
+    "Utility": {
+      "moves": [
+        "Stealth Rock",
+        "Moonblast",
+        "Moonlight",
+        [
+          "Thunder Wave",
+          "Knock Off"
+        ]
+      ],
+      "ability": "Magic Guard",
+      "item": [
+        "Leftovers",
+        "Sticky Barb",
+        "Rocky Helmet"
+      ],
+      "nature": "Bold",
+      "evs": {
+        "hp": 252,
+        "def": 252,
+        "spd": 4
+      },
+      "teratypes": [
+        "Water",
+        "Steel"
+      ]
+    },
+    "Calm Mind": {
+      "moves": [
+        "Calm Mind",
+        "Moonblast",
+        "Moonlight",
+        [
+          "Knock Off",
+          "Flamethrower"
+        ]
+      ],
+      "ability": "Magic Guard",
+      "item": [
+        "Leftovers",
+        "Sticky Barb"
+      ],
+      "nature": "Bold",
+      "ivs": {
+        "atk": 0
+      },
+      "evs": {
+        "hp": 252,
+        "def": 252,
+        "spd": 4
+      },
+      "teratypes": [
+        "Water",
+        "Steel"
+      ]
+    },
+    "Unaware": {
+      "moves": [
+        "Calm Mind",
+        "Moonblast",
+        "Moonlight",
+        [
+          "Thunder Wave",
+          "Knock Off"
+        ]
+      ],
+      "ability": "Unaware",
+      "item": "Heavy-Duty Boots",
+      "nature": "Bold",
+      "ivs": {
+        "atk": 0
+      },
+      "evs": {
+        "hp": 252,
+        "def": 252,
+        "spd": 4
+      },
+      "teratypes": [
+        "Poison",
+        "Water",
+        "Steel"
+      ]
+    }
+  },
+  "Ninetales": {
+    "Sun Setter": {
+      "moves": [
+        [
+          "Weather Ball",
+          "Overheat"
+        ],
+        "Encore",
+        "Healing Wish",
+        "Will-O-Wisp"
+      ],
+      "ability": "Drought",
+      "item": "Heat Rock",
+      "nature": "Timid",
+      "ivs": {
+        "atk": 0
+      },
+      "evs": [
+        {
+          "hp": 252,
+          "def": 4,
+          "spe": 252
+        },
+        {
+          "def": 4,
+          "spa": 252,
+          "spe": 252
+        }
+      ],
+      "teratypes": [
+        "Ghost",
+        "Flying",
+        "Grass"
+      ]
+    }
+  }
+}
