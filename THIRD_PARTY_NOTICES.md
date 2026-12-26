@@ -2,8 +2,14 @@
 
 ## PS Dashboard
 
-`src/set-data.ts` adapts code from [PS Dashboard](https://github.com/FullLifeGames/PSDashboard):
-`src/lib/smogon/stats-parse.ts` and `src/lib/smogon-sets.ts`. It is used under this licence:
+These files adapt code from [PS Dashboard](https://github.com/FullLifeGames/PSDashboard):
+
+| File | Adapted from |
+|---|---|
+| `src/set-data.ts` | `src/lib/smogon/stats-parse.ts`, `src/lib/smogon-sets.ts` |
+| `src/engine/published-sets.ts` | `src/lib/smogon-sets.ts` |
+
+It is used under this licence:
 
 ```
 MIT License
