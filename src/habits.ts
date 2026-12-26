@@ -42,7 +42,7 @@ function switchesOut(moveId: string): boolean {
   return moveId !== 'revivalblessing' && Boolean(dex.moves.get(moveId).selfSwitch);
 }
 
-function isBoostingMove(moveId: string, user: Mon): boolean {
+export function isBoostingMove(moveId: string, user: Mon): boolean {
   if (moveId === 'curse' && user.types.includes('Ghost')) return false;
   if (UNLISTED_BOOSTING_MOVES.includes(moveId)) return true;
   const move = dex.moves.get(moveId);
