@@ -39,3 +39,9 @@ export interface HabitTurn {
   knockedOut: boolean;                // `pokemon` fainted this turn
   fix: Fix;
 }
+export interface PricedTurn extends HabitTurn {
+  playedLabel: string;                // what the player did, in words
+  fixLabel: string | null;            // the action it was compared with; null when not priced
+  cost: number | null;                // points, against the opponent's real reply
+  costExpected: number | null;        // points, against the replies the engine expected
+}

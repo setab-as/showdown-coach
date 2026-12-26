@@ -1,0 +1,159 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseReplayLogWithObservations, type ReplayData } from '@fulllifegames/replay-core';
+import type { PlayedTurn } from '@fulllifegames/eval-engine';
+import { buildTeams } from '../src/engine/build-teams.ts';
+import { priceTurn } from '../src/engine/price-turn.ts';
+import { rebuildTurns } from '../src/engine/rebuild.ts';
+import { readGame } from '../src/read-game.ts';
+import type { Fix, HabitTurn } from '../src/types.ts';
+
+// A made-up game with two Pokémon a side. Kingambit falls before it can move, then Dragapult is alone.
+const team = `
+Kingambit @ Leftovers
+Ability: Supreme Overlord
+Tera Type: Ghost
+EVs: 252 Atk / 4 Def / 252 Spe
+Adamant Nature
+- Swords Dance
+- Kowtow Cleave
+- Iron Head
+- Sucker Punch
+
+Dragapult @ Leftovers
+Ability: Infiltrator
+Tera Type: Ghost
+EVs: 252 SpA / 4 SpD / 252 Spe
+Timid Nature
+- Shadow Ball
+- Draco Meteor
+- Flamethrower
+- U-turn
+`;
+const log = `|gametype|singles
+|player|p1|PlayerOne|
+|player|p2|PlayerTwo|
+|gen|9
+|tier|[Gen 9] OU
+|clearpoke
+|poke|p1|Kingambit|
+|poke|p1|Dragapult|
+|poke|p2|Great Tusk|
+|poke|p2|Garganacl|
+|teampreview
+|teamsize|p1|2
+|teamsize|p2|2
+|start
+|switch|p1a: Kingambit|Kingambit|100/100
+|switch|p2a: Great Tusk|Great Tusk|100/100
+|turn|1
+|
+|move|p2a: Great Tusk|Close Combat|p1a: Kingambit
+|-supereffective|p1a: Kingambit
+|-damage|p1a: Kingambit|0 fnt
+|-unboost|p2a: Great Tusk|def|1
+|-unboost|p2a: Great Tusk|spd|1
+|faint|p1a: Kingambit
+|
+|upkeep
+|
+|switch|p1a: Dragapult|Dragapult|100/100
+|turn|2
+|
+|move|p1a: Dragapult|Draco Meteor|p2a: Great Tusk
+|-damage|p2a: Great Tusk|0 fnt
+|-unboost|p1a: Dragapult|spa|2
+|faint|p2a: Great Tusk
+|
+|upkeep
+|
+|switch|p2a: Garganacl|Garganacl|100/100
+|turn|3
+|
+|move|p1a: Dragapult|Shadow Ball|p2a: Garganacl
+|-resisted|p2a: Garganacl
+|-damage|p2a: Garganacl|90/100
+|move|p2a: Garganacl|Salt Cure|p1a: Dragapult
+|-damage|p1a: Dragapult|80/100
+|-start|p1a: Dragapult|Salt Cure
+|
+|-damage|p1a: Dragapult|68/100|[from] Salt Cure
+|upkeep
+|turn|4
+|
+|win|PlayerTwo`;
+const replay = {
+  id: 'gen9ou-2', format: '[Gen 9] OU', formatid: 'gen9ou', players: ['PlayerOne', 'PlayerTwo'], uploadtime: 1, views: 0, log,
+} satisfies ReplayData;
+
+const seen = parseReplayLogWithObservations(log);
+const teams = await buildTeams({
+  log, seen, side: 'p1', teamText: team, data: { usage: null, topTera: new Map(), published: [], notices: [] },
+});
+const boards = await rebuildTurns({ replay, teams, seen, turns: [1, 2, 3] });
+const game = readGame(replay, 'p1', team);
+
+/** The habit with this fix on `number`, priced as if the turn had gone like `played`. */
+const price = (number: number, played: PlayedTurn, ...fixes: Fix[]) => priceTurn({
+  board: boards.get(number)!, turn: game.turns[number - 1]!, side: 'p1', played, sleepClause: false,
+  habits: fixes.map((fix): HabitTurn =>
+    ({ habit: 'stayed-in', turn: number, pokemon: '', versus: '', knockedOut: false, fix })),
+});
+const move = (name: string, tera = false) => ({ kind: 'move' as const, name, tera });
+
+const knockedOut: PlayedTurn = { p1: null, p2: move('Close Combat'), prevented: { p1: 'faint' } };
+const beforeMoving = await price(1, knockedOut, { kind: 'switch' }, { kind: 'tera' });
+
+test('knocked out before moving: priced against the real reply only', () => {
+  const [switched] = beforeMoving;
+  assert.equal(switched!.playedLabel, 'knocked out before moving');
+  assert.equal(switched!.fixLabel, 'switch to Dragapult');
+  assert.equal(typeof switched!.cost, 'number');
+  assert.equal(switched!.costExpected, null);
+});
+
+test('losing a Pokémon that an immune teammate would have saved costs points', () => {
+  assert.ok(beforeMoving[0]!.cost! > 5, `${beforeMoving[0]!.cost}`);
+});
+
+test('the Tera fix for a player who never moved is a move with Tera', () => {
+  assert.match(beforeMoving[1]!.fixLabel!, / with Tera Ghost$/);
+  assert.ok(beforeMoving[1]!.cost! > 5, `${beforeMoving[1]!.cost}`);
+});
+
+test('the same turn seen from the winning side has the opposite sign', async () => {
+  const [stayed] = await priceTurn({
+    board: boards.get(1)!, side: 'p2', sleepClause: false, turn: game.turns[0]!,
+    played: { p1: move('Kowtow Cleave'), p2: move('Close Combat') },
+    habits: [{ habit: 'stayed-in', turn: 1, pokemon: '', versus: '', knockedOut: false, fix: { kind: 'switch' } }],
+  });
+  assert.equal(stayed!.fixLabel, 'switch to Garganacl');
+  assert.ok(stayed!.cost! < -5, `${stayed!.cost}`);
+});
+
+test('a fix that was not a legal choice drops the turn, and only that habit', async () => {
+  const priced = await price(2, { p1: move('Draco Meteor'), p2: null, prevented: { p2: 'faint' } },
+    { kind: 'switch' }, { kind: 'move', moveIds: ['shadowball'] });
+  assert.deepEqual(priced.map(turn => turn.fix.kind), ['move']);
+});
+
+test('the opponent never acted: priced against the expected replies only', async () => {
+  const [other] = await price(2, { p1: move('Draco Meteor'), p2: null, prevented: { p2: 'faint' } }, { kind: 'other' });
+  assert.equal(other!.playedLabel, 'Draco Meteor');
+  assert.equal(other!.cost, null);
+  assert.equal(typeof other!.costExpected, 'number');
+  assert.notEqual(other!.fixLabel, null);
+});
+
+test('a player who could not move has no price', async () => {
+  const [stopped] = await price(3, { p1: null, p2: move('Salt Cure'), prevented: { p1: 'par' } }, { kind: 'stay' });
+  assert.deepEqual([stopped!.playedLabel, stopped!.fixLabel, stopped!.cost, stopped!.costExpected],
+    ['could not move', null, null, null]);
+});
+
+test('an action the engine does not list takes away only the prices that need it', async () => {
+  const [reply] = await price(3, { p1: move('Shadow Ball'), p2: move('Splash') }, { kind: 'other' });
+  assert.deepEqual([reply!.cost, typeof reply!.costExpected], [null, 'number']);
+  const [own] = await price(3, { p1: move('Splash'), p2: move('Salt Cure') }, { kind: 'stay' });
+  assert.deepEqual([own!.playedLabel, own!.fixLabel, own!.cost, own!.costExpected], ['Splash', null, null, null]);
+});
