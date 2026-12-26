@@ -1,7 +1,7 @@
 # showdown-coach: recurring mistakes report
 
 Date: 2026-12-26
-Status: waiting for approval
+Status: approved 2026-12-26
 
 Items marked **(my call)** were not discussed. They are proposals to correct while reading.
 
@@ -144,9 +144,9 @@ Grade three of the player's own games with a throwaway script. Continue only if:
 
 These limits are **my call**. If it fails, stop and return to option 2 before writing the report.
 
-This step also has to settle one open question: whether the engine package reports luck and
-decisions separately, as the PS Dashboard app does. If it doesn't, luck is worked out from the
-crits and misses the replay shows, and the report labels it as an estimate.
+The engine package does report luck and decisions separately (checked in its source while writing
+the plan). Its luck figure can include some engine error, so the report calls it an estimate. The
+package only grades single turns, so the loop that walks through a whole game is written here.
 
 ## If something goes wrong
 
@@ -179,8 +179,8 @@ crits and misses the replay shows, and the report labels it as an estimate.
 
 ## Setup
 
-TypeScript on Node.js 20 or newer, which the engine requires. Node.js is not installed on this
-computer yet. Engine package versions are pinned exactly, because the project is young and changes often.
+TypeScript on Node.js 24. The engine needs 20 or newer, and 24 runs TypeScript without a build step.
+Node.js is not installed on this computer yet. Engine package versions are pinned exactly, because the project is young and changes often.
 
 ## Left to the builder
 
