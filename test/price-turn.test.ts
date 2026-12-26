@@ -92,12 +92,12 @@ const replay = {
   id: 'gen9ou-2', format: '[Gen 9] OU', formatid: 'gen9ou', players: ['PlayerOne', 'PlayerTwo'], uploadtime: 1, views: 0, log,
 } satisfies ReplayData;
 
-async function rebuild(played: ReplayData, turns: number[]) {
+async function rebuild(played: ReplayData, turns: number[], teamText = team) {
   const seen = parseReplayLogWithObservations(played.log);
   const teams = await buildTeams({
-    log: played.log, seen, side: 'p1', teamText: team, data: { usage: null, topTera: new Map(), published: [], notices: [] },
+    log: played.log, seen, side: 'p1', teamText, data: { usage: null, topTera: new Map(), published: [], notices: [] },
   });
-  return { boards: await rebuildTurns({ replay: played, teams, seen, turns }), game: readGame(played, 'p1', team) };
+  return { boards: await rebuildTurns({ replay: played, teams, seen, turns }), game: readGame(played, 'p1', teamText) };
 }
 const { boards, game } = await rebuild(replay, [1, 2, 3, 4]);
 
@@ -189,6 +189,25 @@ test('a trapped player could not have switched: only that habit is dropped', asy
   });
   assert.deepEqual(priced.map(({ habit: id, fixLabel }) => [id, fixLabel]), [['tera-held', 'Iron Head with Tera Ghost']]);
   assert.equal(typeof priced[0]!.cost, 'number');
+});
+
+test('a player held to one move by a Choice item could not have used another', async () => {
+  const again = `${log.slice(0, log.indexOf('|move|p1a: Dragapult|Light Screen'))}|move|p1a: Dragapult|Draco Meteor|p2a: Garganacl
+|-damage|p2a: Garganacl|70/100
+|
+|win|PlayerOne`;
+  const locked = await rebuild({ ...replay, id: 'gen9ou-4', log: again }, [3],
+    team.replace('Dragapult @ Leftovers', 'Dragapult @ Choice Specs'));
+  const habit = { turn: 3, pokemon: 'Dragapult', versus: 'Garganacl', knockedOut: false };
+  const priced = await priceTurn({
+    board: locked.boards.get(3)!, turn: locked.game.turns[2]!, side: 'p1', sleepClause: false,
+    played: { p1: move('Draco Meteor'), p2: move('Salt Cure') },
+    habits: [
+      { ...habit, habit: 'stayed-in', fix: { kind: 'move', moveIds: ['shadowball'] } },
+      { ...habit, habit: 'tera-held', fix: { kind: 'tera' } },
+    ],
+  });
+  assert.deepEqual(priced.map(({ habit: id }) => id), ['tera-held']);
 });
 
 test('a legal fix that would do nothing keeps the turn, without a price', async () => {

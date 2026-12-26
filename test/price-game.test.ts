@@ -16,20 +16,19 @@ const habit = (id: HabitId, turn: number, pokemon: string, fix: Fix): HabitTurn 
 const stayedIn = habit('stayed-in', 10, 'Iron Valiant', { kind: 'switch' });
 const teraHeld = habit('tera-held', 10, 'Iron Valiant', { kind: 'tera' });
 const stopped = habit('stayed-in', 12, 'Latios', { kind: 'switch' });
-// Choice Specs hold Latios to the Psychic Noise it used the turn before.
-const lockedOut = habit('skipped-removal', 12, 'Latios', { kind: 'move', moveIds: ['aurasphere'] });
+const secondMove = habit('stayed-in', 13, 'Latios', { kind: 'switch' });   // after another move on turn 11
 const switchedIn = habit('bad-switch-in', 15, 'Glimmora', { kind: 'other' });
 const noSuchMove = habit('skipped-removal', 15, 'Latios', { kind: 'move', moveIds: ['defog'] });
 const opponentFell = habit('stayed-in', 19, 'Scizor', { kind: 'switch' });
 // The first of these has no list of moves, which breaks the pricing of its turn.
 const broken = [
-  habit('skipped-removal', 16, 'Glimmora', { kind: 'move' } as unknown as Fix),
-  habit('stayed-in', 16, 'Glimmora', { kind: 'switch' }),
+  habit('skipped-removal', 20, 'Latios', { kind: 'move' } as unknown as Fix),
+  habit('stayed-in', 20, 'Latios', { kind: 'switch' }),
 ];
 const pastTheEnd = [
   habit('stayed-in', 30, 'Latios', { kind: 'switch' }), habit('hit-immunity', 30, 'Latios', { kind: 'other' }),
 ];
-const habits = [stayedIn, teraHeld, stopped, lockedOut, switchedIn, noSuchMove, ...broken, opponentFell, ...pastTheEnd];
+const habits = [stayedIn, teraHeld, stopped, secondMove, switchedIn, noSuchMove, opponentFell, ...broken, ...pastTheEnd];
 
 const price = (some: HabitTurn[]) => priceGame({
   replay, game, habits: some, teamText, pricedWith: 'test settings',
@@ -40,7 +39,7 @@ const find = ({ habit: id, turn }: HabitTurn) => priced.turns.find(each => each.
 
 test('every habit turn comes back once, except where the fix was not a legal choice', () => {
   const asHabit = ({ playedLabel, fixLabel, cost, costExpected, ...rest }: typeof priced.turns[number]) => rest;
-  assert.deepEqual(priced.turns.map(asHabit), habits.filter(each => each !== noSuchMove && each !== lockedOut));
+  assert.deepEqual(priced.turns.map(asHabit), habits.filter(each => each !== noSuchMove));
 });
 
 test('prices are plausible', () => {
@@ -59,6 +58,12 @@ test('the labels say what was played and what it is compared with', () => {
   assert.doesNotMatch(find(switchedIn).fixLabel!, /Glimmora/);
 });
 
+test('a Pokémon that used two moves without leaving has a price for the second', () => {
+  assert.equal(find(secondMove).playedLabel, 'Draco Meteor');
+  assert.equal(typeof find(secondMove).cost, 'number');
+  assert.equal(typeof find(secondMove).costExpected, 'number');
+});
+
 test('a turn lost to paralysis is kept without a price', () => {
   const { playedLabel, fixLabel, cost, costExpected } = find(stopped);
   assert.deepEqual([playedLabel, fixLabel, cost, costExpected], ['could not move', null, null, null]);
@@ -73,8 +78,8 @@ test('a turn that cannot be rebuilt or priced still counts, and is listed once',
   for (const each of [...broken, ...pastTheEnd]) {
     assert.deepEqual([find(each).fixLabel, find(each).cost, find(each).costExpected], [null, null, null]);
   }
-  assert.equal(find(broken[0]!).playedLabel, 'Stealth Rock');
-  assert.deepEqual(priced.notRebuilt, [16, 30]);
+  assert.equal(find(broken[0]!).playedLabel, 'Draco Meteor');
+  assert.deepEqual(priced.notRebuilt, [20, 30]);
 });
 
 test('an error that affects the whole game is thrown', async () => {
@@ -89,6 +94,6 @@ test('the facts of the game are passed on', () => {
 });
 
 test('the same input gives the same prices', async () => {
-  const again = await price([stayedIn, switchedIn]);   // one turn of each kind of search
-  assert.deepEqual(again.turns, [find(stayedIn), find(switchedIn)]);
+  const again = await price([stayedIn, secondMove]);   // one turn of each kind of search
+  assert.deepEqual(again.turns, [find(stayedIn), find(secondMove)]);
 });

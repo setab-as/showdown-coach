@@ -38,7 +38,7 @@ Naive Nature
 - Moonblast
 - Knock Off
 
-Latios @ Choice Specs
+Latios @ Soul Dew
 Ability: Levitate
 Tera Type: Steel
 EVs: 252 SpA / 4 SpD / 252 Spe
