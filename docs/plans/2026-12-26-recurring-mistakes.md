@@ -1,14 +1,12 @@
 # Recurring Mistakes Report Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** A command that reads a player's saved Gen 9 OU replays and writes an HTML report of the mistakes they keep making.
 
 **Architecture:** Four parts passing plain data along: fetch replays, grade each game with PS Dashboard's engine, find habits in the graded turns, render one HTML file. Only `src/engine/` imports the engine; it outputs our own `GradedGame` type, so another engine can replace it. Task 1 is a throwaway trial that decides whether the rest goes ahead.
 
 **Tech Stack:** TypeScript run directly by Node.js 24, Node's built-in test runner, `@fulllifegames/eval-engine` and `@fulllifegames/replay-core` 1.2.3.
 
-**Spec:** `docs/superpowers/specs/2026-12-26-recurring-mistakes-design.md`
+**Spec:** `docs/specs/2026-12-26-recurring-mistakes-design.md`
 
 ## Global Constraints
 

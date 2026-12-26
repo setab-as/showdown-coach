@@ -6,7 +6,7 @@ Most replay review tools grade one game at a time. This one is meant to look acr
 many of your saved replays and show which habits cost you the most, with links to the
 turns where they happened.
 
-**Status:** planning. Nothing is built yet. See the [design](docs/superpowers/specs/2026-12-26-recurring-mistakes-design.md).
+**Status:** planning. Nothing is built yet. See the [design](docs/specs/2026-12-26-recurring-mistakes-design.md).
 
 ## Idea
 
