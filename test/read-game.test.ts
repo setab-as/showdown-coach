@@ -279,6 +279,27 @@ test('Transform copies the types from before Tera', () => {
   assert.deepEqual(game.turns[1]!.opposing.types, ['Flying']);
 });
 
+test('a Pokémon that comes in is standing, even if another fainted in its name', () => {
+  const game = madeUp(['Great Tusk', 'Kingambit', 'Zoroark-Hisui'], ['Zapdos'], [
+    '|switch|p1a: Kingambit|Kingambit|100/100', '|-damage|p1a: Kingambit|0 fnt|[from] psn', '|faint|p1a: Kingambit',
+    '|switch|p1a: Great Tusk|Great Tusk|100/100', '|turn|2',
+    '|switch|p1a: Kingambit|Kingambit|100/100', '|turn|3',
+    '|switch|p1a: Great Tusk|Great Tusk|100/100', '|turn|4',
+  ]);
+  assert.deepEqual(game.turns[3]!.bench.map(mon => mon.species), ['Kingambit', 'Zoroark-Hisui']);
+});
+
+test('a revived Pokémon has lost its Tera', () => {
+  const game = madeUp(['Great Tusk', 'Pawmot'], ['Zapdos'], [
+    '|-terastallize|p1a: Great Tusk|Water', '|-damage|p1a: Great Tusk|0 fnt', '|faint|p1a: Great Tusk',
+    '|switch|p1a: Pawmot|Pawmot|100/100', '|turn|2',
+    '|move|p1a: Pawmot|Revival Blessing|p1a: Pawmot', '|-heal|p1: Great Tusk|50/100|[from] move: Revival Blessing',
+    '|turn|3', '|switch|p1a: Great Tusk|Great Tusk|50/100', '|turn|4',
+  ]);
+  assert.deepEqual(game.turns[2]!.bench[0]!.types, ['Ground', 'Fighting']);
+  assert.deepEqual(game.turns[3]!.own.types, ['Ground', 'Fighting']);
+});
+
 test('an Illusion is read as the log shows it', () => {
   const game = madeUp(['Great Tusk'], ['Zapdos', 'Kingambit', 'Zoroark-Hisui'], [
     '|switch|p2a: Kingambit|Kingambit|100/100', '|turn|2',

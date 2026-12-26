@@ -191,6 +191,9 @@ export function readGame(replay: ReplayData, side: Side, teamText: string | null
         active[owner] = pokemon;
         pokemon.forme = speciesOf(detail);
         pokemon.hp = hpOf(parts[4]!);
+        // The line says how it stands now. What was recorded can be an Illusion's doing, or from before a revival.
+        pokemon.fainted = false;
+        pokemon.tera = detail.match(/, tera:(\w+)/)?.[1] ?? null;
         atEntry[owner] = { hp: pokemon.hp, shown: [...pokemon.shown], tera: pokemon.tera };
         if (type === 'switch' && turn && !noSwitch[owner] && !anyMove) {
           Object.assign(actions[owner], { kind: 'switch', id: pokemon.name });
@@ -266,6 +269,7 @@ export function readGame(replay: ReplayData, side: Side, teamText: string | null
         const { owner, pokemon } = find(who);
         pokemon.hp = 0;
         pokemon.fainted = true;
+        pokemon.tera = null;   // fainting ends Tera, so a revived Pokémon is without it
         noMove[owner] = noSwitch[owner] = true;
         if (turn && owner === side && turn.fainted === null) {
           turn.fainted = pokemon.name;
