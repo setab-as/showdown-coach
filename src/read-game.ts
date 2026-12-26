@@ -236,7 +236,8 @@ export function readGame(replay: ReplayData, side: Side, teamText: string | null
         break;
       }
       case '-enditem':
-        if (FORCED_SWITCH_ITEMS.includes(toId(detail))) {
+        // With a [from], another move took the item, so it forces nothing.
+        if (!from && FORCED_SWITCH_ITEMS.includes(toId(detail))) {
           const { owner } = find(who);
           noMove[owner] = noSwitch[owner] = true;
         }

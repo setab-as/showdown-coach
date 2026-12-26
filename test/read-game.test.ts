@@ -210,6 +210,15 @@ test('a switch forced by an item after the other side moved is not a choice', ()
   assert.deepEqual(game.turns[0]!.played, none);
 });
 
+test('an Eject item lost to another move does not stop the choice', () => {
+  const game = madeUp(['Slowking'], ['Great Tusk'], [
+    '|move|p2a: Great Tusk|Knock Off|p1a: Slowking', '|-damage|p1a: Slowking|40/100',
+    '|-enditem|p1a: Slowking|Eject Button|[from] move: Knock Off|[of] p2a: Great Tusk',
+    '|move|p1a: Slowking|Future Sight|p2a: Great Tusk',
+  ]);
+  assert.deepEqual(game.turns[0]!.played, move('futuresight'));
+});
+
 test('a move the game makes by itself is not the choice', () => {
   const game = madeUp(['Hatterene'], ['Ting-Lu'], [
     '|move|p2a: Ting-Lu|Stealth Rock|p1a: Hatterene',
