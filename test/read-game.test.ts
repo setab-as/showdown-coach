@@ -271,6 +271,14 @@ test('typing changes last until the Pokémon leaves', () => {
   assert.deepEqual(game.turns[2]!.bench[0]!.types, ['Grass', 'Dark']);
 });
 
+test('Transform copies the types from before Tera', () => {
+  const game = madeUp(['Ditto'], ['Kingambit'], [
+    '|-terastallize|p2a: Kingambit|Flying', '|-transform|p1a: Ditto|p2a: Kingambit|[from] ability: Imposter', '|turn|2',
+  ]);
+  assert.deepEqual(game.turns[1]!.own.types, ['Dark', 'Steel']);
+  assert.deepEqual(game.turns[1]!.opposing.types, ['Flying']);
+});
+
 test('an Illusion is read as the log shows it', () => {
   const game = madeUp(['Great Tusk'], ['Zapdos', 'Kingambit', 'Zoroark-Hisui'], [
     '|switch|p2a: Kingambit|Kingambit|100/100', '|turn|2',

@@ -84,10 +84,14 @@ function readTeam(lines: string[][], side: Side, sets: PastedSet[]): Team {
   return { all, byNickname };
 }
 
+function typesBeforeTera(pokemon: Pokemon): string[] {
+  return [...(pokemon.changedTypes ?? dex.species.get(pokemon.forme).types), ...pokemon.addedTypes];
+}
+
 function typesOf(pokemon: Pokemon): string[] {
   // Stellar leaves the Pokémon's defensive types as they were.
   if (pokemon.tera && pokemon.tera !== 'Stellar') return [pokemon.tera];
-  return [...(pokemon.changedTypes ?? dex.species.get(pokemon.forme).types), ...pokemon.addedTypes];
+  return typesBeforeTera(pokemon);
 }
 
 const asMon = (pokemon: Pokemon): Mon =>
@@ -280,7 +284,7 @@ export function readGame(replay: ReplayData, side: Side, teamText: string | null
       }
       case '-transform': {
         const { pokemon } = find(who);
-        pokemon.changedTypes = typesOf(find(detail).pokemon);
+        pokemon.changedTypes = typesBeforeTera(find(detail).pokemon);
         pokemon.transformed = true;
         break;
       }
