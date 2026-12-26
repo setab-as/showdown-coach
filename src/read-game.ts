@@ -146,7 +146,9 @@ export function readGame(replay: ReplayData, side: Side, teamText: string | null
   // State of the turn being read.
   let turn: GameTurn | undefined;
   let actions = {} as Record<Side, PlayedAction>;
-  let done = {} as Partial<Record<Side, boolean>>;   // acted or lost the chance to: nothing later is a choice
+  // Set once a later line can no longer be what the side chose.
+  let noMove = {} as Partial<Record<Side, boolean>>;
+  let noSwitch = {} as Partial<Record<Side, boolean>>;
   let anyMove = false;                               // chosen switches all come before the first move
   let attack: { by: Side; id: string; chosen: boolean } | null = null;
   let outAtStart: Pokemon | undefined;
@@ -170,7 +172,8 @@ export function readGame(replay: ReplayData, side: Side, teamText: string | null
         };
         turns.push(turn);
         actions = { [side]: turn.played, [other]: turn.reply } as Record<Side, PlayedAction>;
-        done = {};
+        noMove = {};
+        noSwitch = {};
         anyMove = false;
         attack = null;
         outAtStart = active[other];
@@ -185,10 +188,10 @@ export function readGame(replay: ReplayData, side: Side, teamText: string | null
         pokemon.forme = speciesOf(detail);
         pokemon.hp = hpOf(parts[4]!);
         atEntry[owner] = { hp: pokemon.hp, shown: [...pokemon.shown], tera: pokemon.tera };
-        if (type === 'switch' && turn && !done[owner] && !anyMove) {
+        if (type === 'switch' && turn && !noSwitch[owner] && !anyMove) {
           Object.assign(actions[owner], { kind: 'switch', id: pokemon.name });
         }
-        done[owner] = true;
+        noMove[owner] = noSwitch[owner] = true;
         attack = null;
         break;
       }
@@ -214,10 +217,10 @@ export function readGame(replay: ReplayData, side: Side, teamText: string | null
         const called = from !== undefined && !from.includes('lockedmove');
         const own = !called || from.includes('Sleep Talk');
         if (own && !pokemon.transformed && id !== 'struggle' && !pokemon.shown.includes(id)) pokemon.shown.push(id);
-        attack = { by: owner, id, chosen: !called && !done[owner] };
+        attack = { by: owner, id, chosen: !called && !noMove[owner] };
         if (called) break;
-        if (turn && !done[owner]) Object.assign(actions[owner], { kind: 'move', id });
-        done[owner] = true;
+        if (turn && !noMove[owner]) Object.assign(actions[owner], { kind: 'move', id });
+        noMove[owner] = noSwitch[owner] = true;
         anyMove = true;
         break;
       }
@@ -225,13 +228,18 @@ export function readGame(replay: ReplayData, side: Side, teamText: string | null
         // An ability that blocks a move is named first, with the Pokémon it stopped under [of].
         const stopped = parts.find(part => part.startsWith('[of] '))?.slice(5) ?? who;
         const [owner] = ident(stopped);
-        done[owner] = true;
+        noSwitch[owner] = true;
+        // A sleeping Pokémon can still go on to use Sleep Talk or Snore.
+        if (detail !== 'slp') noMove[owner] = true;
         attack = null;
         if (LOST_TURN_REASONS.includes(detail)) luckOf(owner).lostTurns++;
         break;
       }
       case '-enditem':
-        if (FORCED_SWITCH_ITEMS.includes(toId(detail))) done[find(who).owner] = true;
+        if (FORCED_SWITCH_ITEMS.includes(toId(detail))) {
+          const { owner } = find(who);
+          noMove[owner] = noSwitch[owner] = true;
+        }
         break;
       case '-terastallize': {
         const { owner, pokemon } = find(who);
@@ -253,7 +261,7 @@ export function readGame(replay: ReplayData, side: Side, teamText: string | null
         const { owner, pokemon } = find(who);
         pokemon.hp = 0;
         pokemon.fainted = true;
-        done[owner] = true;
+        noMove[owner] = noSwitch[owner] = true;
         if (turn && owner === side && turn.fainted === null) {
           turn.fainted = pokemon.name;
           turn.faintedTo = pokemon.killedBy;

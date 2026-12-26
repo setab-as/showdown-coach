@@ -215,6 +215,7 @@ test('a move the game makes by itself is not the choice', () => {
     '|move|p2a: Ting-Lu|Stealth Rock|p1a: Hatterene',
     '|move|p1a: Hatterene|Stealth Rock|p2a: Ting-Lu|[from] ability: Magic Bounce',
     '|move|p1a: Hatterene|Psychic|p2a: Ting-Lu', '|turn|2',
+    '|cant|p1a: Hatterene|slp',
     '|move|p1a: Hatterene|Sleep Talk|p1a: Hatterene',
     '|move|p1a: Hatterene|Psyshock|p2a: Ting-Lu|[from] move: Sleep Talk',
     '|move|p2a: Ting-Lu|Outrage|p1a: Hatterene|[from] lockedmove', '|turn|3',
