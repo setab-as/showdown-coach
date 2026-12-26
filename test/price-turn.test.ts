@@ -109,7 +109,8 @@ const price = (number: number, played: PlayedTurn, ...fixes: Fix[]) => priceAs(g
 const move = (name: string, tera = false) => ({ kind: 'move' as const, name, tera });
 
 const knockedOut: PlayedTurn = { p1: null, p2: move('Close Combat'), prevented: { p1: 'faint' } };
-const beforeMoving = await price(1, knockedOut, { kind: 'switch' }, { kind: 'tera' });
+const beforeMoving = await price(1, knockedOut, { kind: 'switch' }, { kind: 'tera' },
+  { kind: 'move', moveIds: ['swordsdance', 'kowtowcleave', 'ironhead'] });
 
 test('knocked out before moving: both prices use a guess at the move', () => {
   const [switched] = beforeMoving;
@@ -126,6 +127,12 @@ test('losing a Pokémon that an immune teammate would have saved costs points', 
 test('the Tera fix for a player who never moved is a move with Tera', () => {
   assert.match(beforeMoving[1]!.fixLabel!, / with Tera Ghost$/);
   assert.ok(beforeMoving[1]!.cost! > 5, `${beforeMoving[1]!.cost}`);
+});
+
+test('a guessed move is not its own fix', () => {
+  // The best of Kingambit's ordinary moves is the guess, and the fix as well.
+  const { playedLabel, fixLabel, cost, costExpected } = beforeMoving[2]!;
+  assert.deepEqual([playedLabel, fixLabel, cost, costExpected], ['knocked out before moving', null, null, null]);
 });
 
 test('the same turn seen from the winning side has the opposite sign', async () => {

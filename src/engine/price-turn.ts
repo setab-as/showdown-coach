@@ -103,7 +103,9 @@ export async function priceTurn({ board, turn, side, played, habits, sleepClause
   const replies = expectedReplies(result, other);
 
   return habits.filter(habit => fitting(legal, habit).length > 0).map(habit => {
-    const fix = bestOf(fitting(result.perSide[side], habit));
+    const best = bestOf(fitting(result.perSide[side], habit));
+    // When the move is a guess it can be the fix itself, which would say nothing about what the habit cost.
+    const fix = best?.choice === own?.choice ? null : best;
     const cost = costOf && fix && reply ? costOf(fix.choice, reply.choice) : null;
     const costExpected = costOf && fix && replies.length
       ? replies.reduce((sum, { choice, weight }) => sum + weight * costOf(fix.choice, choice), 0)
