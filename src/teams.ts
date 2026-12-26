@@ -18,7 +18,7 @@ export async function loadTeams(dir: string): Promise<string[]> {
 }
 
 /** Team preview hides some forms, as in `Urshifu-*`: those match any form of the species. */
-function isShownAs(species: string, shown: string): boolean {
+export function isShownAs(species: string, shown: string): boolean {
   const set = Dex.species.get(species);
   return shown.endsWith('-*')
     ? toId(set.baseSpecies) === toId(Dex.species.get(shown.slice(0, -2)).baseSpecies)
