@@ -1,0 +1,80 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import type { ReplayData } from '@fulllifegames/replay-core';
+import { priceGame } from '../src/engine/price-game.ts';
+import { readGame } from '../src/read-game.ts';
+import type { Fix, HabitId, HabitTurn } from '../src/types.ts';
+
+const fixture = (name: string) => readFileSync(new URL(`fixtures/${name}`, import.meta.url), 'utf8');
+const replay = JSON.parse(fixture('short-game.json')) as ReplayData;
+const teamText = fixture('short-game-team.txt');
+const game = readGame(replay, 'p1', teamText);
+
+const habit = (id: HabitId, turn: number, pokemon: string, fix: Fix): HabitTurn =>
+  ({ habit: id, turn, pokemon, versus: game.turns[turn - 1]?.opposing.species ?? '', knockedOut: false, fix });
+const stayedIn = habit('stayed-in', 10, 'Iron Valiant', { kind: 'switch' });
+const teraHeld = habit('tera-held', 10, 'Iron Valiant', { kind: 'tera' });
+const stopped = habit('stayed-in', 12, 'Latios', { kind: 'switch' });
+const switchedIn = habit('bad-switch-in', 15, 'Glimmora', { kind: 'other' });
+const noSuchMove = habit('skipped-removal', 15, 'Latios', { kind: 'move', moveIds: ['defog'] });
+const neverActed = habit('stayed-in', 19, 'Scizor', { kind: 'switch' });
+const pastTheEnd = [
+  habit('stayed-in', 30, 'Latios', { kind: 'switch' }), habit('hit-immunity', 30, 'Latios', { kind: 'other' }),
+];
+const habits = [stayedIn, teraHeld, stopped, switchedIn, noSuchMove, neverActed, ...pastTheEnd];
+
+const price = (some: HabitTurn[]) => priceGame({
+  replay, game, habits: some, teamText, pricedWith: 'test settings',
+  data: { usage: null, topTera: new Map(), published: [], notices: [] },
+});
+const priced = await price(habits);
+const find = ({ habit: id, turn }: HabitTurn) => priced.turns.find(each => each.habit === id && each.turn === turn)!;
+
+test('every habit turn comes back once, except where the fix was not a legal choice', () => {
+  const asHabit = ({ playedLabel, fixLabel, cost, costExpected, ...rest }: typeof priced.turns[number]) => rest;
+  assert.deepEqual(priced.turns.map(asHabit), habits.filter(each => each !== noSuchMove));
+});
+
+test('prices are plausible', () => {
+  for (const { cost, costExpected } of priced.turns) {
+    for (const points of [cost, costExpected]) assert.ok(points === null || Math.abs(points) <= 100, `${points}`);
+  }
+  assert.equal(typeof find(stayedIn).cost, 'number');
+  assert.equal(typeof find(stayedIn).costExpected, 'number');
+});
+
+test('the labels say what was played and what it is compared with', () => {
+  assert.equal(find(stayedIn).playedLabel, 'Destiny Bond');
+  assert.match(find(stayedIn).fixLabel!, /^switch to /);
+  assert.equal(find(teraHeld).fixLabel, 'Destiny Bond with Tera Dark');
+  assert.equal(find(switchedIn).playedLabel, 'switch to Glimmora');
+  assert.doesNotMatch(find(switchedIn).fixLabel!, /Glimmora/);
+});
+
+test('a turn lost to paralysis is kept without a price', () => {
+  const { playedLabel, fixLabel, cost, costExpected } = find(stopped);
+  assert.deepEqual([playedLabel, fixLabel, cost, costExpected], ['could not move', null, null, null]);
+});
+
+test('a reply the opponent never got to make leaves only the expected price', () => {
+  assert.equal(find(neverActed).cost, null);
+  assert.equal(typeof find(neverActed).costExpected, 'number');
+});
+
+test('a turn that cannot be rebuilt still counts, and is listed once', () => {
+  for (const each of pastTheEnd) assert.deepEqual([find(each).cost, find(each).costExpected], [null, null]);
+  assert.deepEqual(priced.notRebuilt, [30]);
+});
+
+test('the facts of the game are passed on', () => {
+  const { turns, notRebuilt, ...facts } = priced;
+  assert.deepEqual(facts, {
+    id: 'gen9ou-1', opponent: 'PlayerTwo', result: 'loss', teamKnown: true, luck: game.luck, pricedWith: 'test settings',
+  });
+});
+
+test('the same input gives the same prices', async () => {
+  const again = await price([stayedIn, switchedIn]);   // one turn of each kind of search
+  assert.deepEqual(again.turns, [find(stayedIn), find(switchedIn)]);
+});

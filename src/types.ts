@@ -45,3 +45,10 @@ export interface PricedTurn extends HabitTurn {
   cost: number | null;                // points, against the opponent's real reply
   costExpected: number | null;        // points, against the replies the engine expected
 }
+export interface PricedGame {
+  id: string; opponent: string; result: Game['result']; teamKnown: boolean;
+  turns: PricedTurn[];
+  notRebuilt: number[];               // turns the engine could not set up, so they have no price
+  luck: Game['luck'];
+  pricedWith: string;                 // engine version and settings
+}

@@ -14,7 +14,7 @@ import { optionLabel, playedLabel } from './labels.ts';
 
 const POINTS = 50;                  // the engine scores a position from -1 to 1
 const MIN_REPLY_WEIGHT = 0.05;      // rarer replies are left out, to save time
-const RULES: GameRules = { gen: 9, mod: undefined };
+export const RULES: GameRules = { gen: 9, mod: undefined };
 
 interface Reply { choice: string; weight: number }
 
