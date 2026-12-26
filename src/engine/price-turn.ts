@@ -5,6 +5,7 @@ import {
   searchTreesOrchestrated, type EvalResult, type EvalSettings, type PlayedTurn, type RankedChoice,
 } from '@fulllifegames/eval-engine';
 import type { GameRules } from '@fulllifegames/replay-core';
+import type { Pokemon } from '@pkmn/sim';
 import type { GameTurn, HabitTurn, PricedTurn, Side } from '../types.ts';
 import { bestOf, fittingOptions } from './choose-fix.ts';
 import {
@@ -30,6 +31,18 @@ function guessMove(result: EvalResult, side: Side, played: PlayedTurn, tera: boo
   const options = result.perSide[side].filter(({ choice }) => / terastallize\b/.test(choice) === tera);
   const possible = { ...result, perSide: { ...result.perSide, [side]: options } };
   return phantomStayIn(possible, side, played, RULES, result.playedBounds?.[side]?.[0]);
+}
+
+/**
+ * A tree search lists a pivot move without who comes in, and the engine would then pick freely. This names the
+ * Pokémon the log shows, in the form the engine uses for its other searches.
+ */
+function withTarget(option: RankedChoice, played: PlayedTurn[Side], team: Pokemon[]): RankedChoice {
+  const target = played?.pivotTarget;
+  if (!target || option.choice.includes(' > ')) return option;
+  const index = team.findIndex(({ species, isActive, fainted }) => species.name === target && !isActive && !fainted);
+  if (index === -1) return option;
+  return { ...option, choice: `${option.choice} > switch ${index + 1}`, label: `${option.label} → ${target}` };
 }
 
 /** The replies the engine expects and how often, without the rare ones. */
@@ -79,7 +92,8 @@ export async function priceTurn({ board, turn, side, played, habits, sleepClause
 }): Promise<PricedTurn[]> {
   const other: Side = side === 'p1' ? 'p2' : 'p1';
   const { sides } = deserializeBattleExact(board);
-  const teraType = sides[side === 'p1' ? 0 : 1]!.active[0]?.teraType ?? null;
+  const teamOf = (who: Side) => sides[who === 'p1' ? 0 : 1]!.pokemon;
+  const teraType = teamOf(side).find(({ isActive }) => isActive)?.teraType ?? null;
   const everyone = sides.flatMap(({ pokemon }) => pokemon);
   const faintedFraction = everyone.filter(({ fainted }) => fainted).length / everyone.length;
 
@@ -92,8 +106,10 @@ export async function priceTurn({ board, turn, side, played, habits, sleepClause
   });
 
   // Both sides are read the same way, or turns that went well would be priced differently from turns that went badly.
-  const read = (who: Side, tera: boolean) =>
-    matchPlayedSide(result, who, played, result.playedBounds) ?? guessMove(result, who, played, tera);
+  const read = (who: Side, tera: boolean) => {
+    const acted = matchPlayedSide(result, who, played, result.playedBounds);
+    return acted ? withTarget(acted, played[who], teamOf(who)) : guessMove(result, who, played, tera);
+  };
   const own = read(side, turn.played.tera);
   const reply = read(other, turn.reply.tera);
   const legal = legalChoices(createRootPosition(board), side, { tera: true });
@@ -103,7 +119,9 @@ export async function priceTurn({ board, turn, side, played, habits, sleepClause
   const replies = expectedReplies(result, other);
 
   return habits.filter(habit => fitting(legal, habit).length > 0).map(habit => {
-    const best = bestOf(fitting(result.perSide[side], habit));
+    const fits = bestOf(fitting(result.perSide[side], habit));
+    // The Tera fix is the same move, so it brings in the same Pokémon.
+    const best = fits && habit.fix.kind === 'tera' ? withTarget(fits, played[side], teamOf(side)) : fits;
     // When the move is a guess it can be the fix itself, which would say nothing about what the habit cost.
     const fix = best?.choice === own?.choice ? null : best;
     const cost = costOf && fix && reply ? costOf(fix.choice, reply.choice) : null;
