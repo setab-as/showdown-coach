@@ -92,12 +92,38 @@ const replay = {
   id: 'gen9ou-2', format: '[Gen 9] OU', formatid: 'gen9ou', players: ['PlayerOne', 'PlayerTwo'], uploadtime: 1, views: 0, log,
 } satisfies ReplayData;
 
-const seen = parseReplayLogWithObservations(log);
-const teams = await buildTeams({
-  log, seen, side: 'p1', teamText: team, data: { usage: null, topTera: new Map(), published: [], notices: [] },
-});
-const boards = await rebuildTurns({ replay, teams, seen, turns: [1, 2, 3, 4] });
-const game = readGame(replay, 'p1', team);
+async function rebuild(played: ReplayData, turns: number[]) {
+  const seen = parseReplayLogWithObservations(played.log);
+  const teams = await buildTeams({
+    log: played.log, seen, side: 'p1', teamText: team, data: { usage: null, topTera: new Map(), published: [], notices: [] },
+  });
+  return { boards: await rebuildTurns({ replay: played, teams, seen, turns }), game: readGame(played, 'p1', team) };
+}
+const { boards, game } = await rebuild(replay, [1, 2, 3, 4]);
+
+// The same teams, but the opponent has a Toxapex that traps Kingambit on the first turn.
+const trappedLog = `${log.slice(0, log.indexOf('|start'))}|start
+|switch|p1a: Kingambit|Kingambit|100/100
+|switch|p2a: Toxapex|Toxapex|100/100
+|turn|1
+|
+|move|p1a: Kingambit|Swords Dance|p1a: Kingambit
+|-boost|p1a: Kingambit|atk|2
+|move|p2a: Toxapex|Infestation|p1a: Kingambit
+|-damage|p1a: Kingambit|96/100
+|-activate|p1a: Kingambit|move: Infestation|[of] p2a: Toxapex
+|
+|-heal|p1a: Kingambit|100/100|[from] item: Leftovers
+|-damage|p1a: Kingambit|88/100|[from] move: Infestation|[partiallytrapped]
+|upkeep
+|turn|2
+|
+|move|p1a: Kingambit|Iron Head|p2a: Toxapex
+|-damage|p2a: Toxapex|60/100
+|move|p2a: Toxapex|Infestation|p1a: Kingambit
+|-damage|p1a: Kingambit|84/100
+|
+|win|PlayerTwo`.replace('|poke|p2|Great Tusk|', '|poke|p2|Toxapex|');
 
 const priceAs = (turn: GameTurn, played: PlayedTurn, ...fixes: Fix[]) => priceTurn({
   board: boards.get(turn.turn)!, turn, side: 'p1', played, sleepClause: false,
@@ -149,6 +175,20 @@ test('a fix that was not a legal choice drops the turn, and only that habit', as
   const priced = await price(2, { p1: move('Draco Meteor'), p2: null, prevented: { p2: 'faint' } },
     { kind: 'switch' }, { kind: 'move', moveIds: ['shadowball'] });
   assert.deepEqual(priced.map(turn => turn.fix.kind), ['move']);
+});
+
+test('a trapped player could not have switched: only that habit is dropped', async () => {
+  const trapped = await rebuild({ ...replay, id: 'gen9ou-3', log: trappedLog }, [2]);
+  const habit = { turn: 2, pokemon: 'Kingambit', versus: 'Toxapex', knockedOut: false };
+  const priced = await priceTurn({
+    board: trapped.boards.get(2)!, turn: trapped.game.turns[1]!, side: 'p1', sleepClause: false,
+    played: { p1: move('Iron Head'), p2: move('Infestation') },
+    habits: [
+      { ...habit, habit: 'stayed-in', fix: { kind: 'switch' } }, { ...habit, habit: 'tera-held', fix: { kind: 'tera' } },
+    ],
+  });
+  assert.deepEqual(priced.map(({ habit: id, fixLabel }) => [id, fixLabel]), [['tera-held', 'Iron Head with Tera Ghost']]);
+  assert.equal(typeof priced[0]!.cost, 'number');
 });
 
 test('a legal fix that would do nothing keeps the turn, without a price', async () => {
