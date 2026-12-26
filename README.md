@@ -12,20 +12,20 @@ turns where they happened.
 
 1. Enter a Showdown username.
 2. Pull that player's saved public Gen 9 OU replays.
-3. Score each turn with an existing battle engine.
-4. Report the habits that repeat and roughly how much win chance each one costs.
-5. Count games lost to luck (crits, misses) separately from mistakes.
+3. Find habits with this project's own rules, such as staying in against something that beats your Pokémon.
+4. Estimate how much win chance each habit costs, using an existing battle engine.
+5. Report the habits that repeat, with bad luck (crits, misses, lost turns) counted separately.
 
 ## Known limits
 
 - Only battles saved as public replays can be read.
-- Scores are estimates, because the opponent's sets are partly hidden.
-- Scoring many games is slow, so it will need to run in the background.
+- Costs are estimates, because the opponent's sets are partly hidden.
+- Reading many games takes a while. In the [engine trial](docs/engine-trial.md), grading every turn took 30 to 66 seconds per game.
 
 ## Credits
 
-Turn grading will use the engine from [PS Dashboard](https://github.com/FullLifeGames/PSDashboard)
-by FullLifeGames (MIT). This project adds the part that finds patterns across games.
+The cost estimates will use the engine from [PS Dashboard](https://github.com/FullLifeGames/PSDashboard)
+by FullLifeGames (MIT). This project adds the rules that find habits, and the report across many games.
 
 ## Related tools
 

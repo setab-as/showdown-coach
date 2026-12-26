@@ -92,4 +92,9 @@ problem of guessing hidden sets.
 
 ## Decision
 
-Open. The third limit was not met as written, so going ahead is the player's call.
+Go ahead with this engine in the smaller job described above. The third limit was not met as written, and
+the player chose to continue on 2026-12-26.
+
+The [design](specs/2026-12-26-recurring-mistakes-design.md) was revised to match. It shows no single mistakes
+picked by the engine, so the rules above are not used as they stand. It keeps their two ideas, checking against
+both kinds of reply and against the margin of error, and applies them to the average cost of a habit.
