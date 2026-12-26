@@ -6,7 +6,7 @@ import { buildTeams } from '../src/engine/build-teams.ts';
 import { priceTurn } from '../src/engine/price-turn.ts';
 import { rebuildTurns } from '../src/engine/rebuild.ts';
 import { readGame } from '../src/read-game.ts';
-import type { Fix, HabitTurn } from '../src/types.ts';
+import type { Fix, GameTurn, HabitTurn } from '../src/types.ts';
 
 // A made-up game with two Pokémon a side. Kingambit falls before it can move, then Dragapult is alone.
 const team = `
@@ -99,23 +99,24 @@ const teams = await buildTeams({
 const boards = await rebuildTurns({ replay, teams, seen, turns: [1, 2, 3, 4] });
 const game = readGame(replay, 'p1', team);
 
-/** The habit with this fix on `number`, priced as if the turn had gone like `played`. */
-const price = (number: number, played: PlayedTurn, ...fixes: Fix[]) => priceTurn({
-  board: boards.get(number)!, turn: game.turns[number - 1]!, side: 'p1', played, sleepClause: false,
+const priceAs = (turn: GameTurn, played: PlayedTurn, ...fixes: Fix[]) => priceTurn({
+  board: boards.get(turn.turn)!, turn, side: 'p1', played, sleepClause: false,
   habits: fixes.map((fix): HabitTurn =>
-    ({ habit: 'stayed-in', turn: number, pokemon: '', versus: '', knockedOut: false, fix })),
+    ({ habit: 'stayed-in', turn: turn.turn, pokemon: '', versus: '', knockedOut: false, fix })),
 });
+/** The habit with this fix on `number`, priced as if the turn had gone like `played`. */
+const price = (number: number, played: PlayedTurn, ...fixes: Fix[]) => priceAs(game.turns[number - 1]!, played, ...fixes);
 const move = (name: string, tera = false) => ({ kind: 'move' as const, name, tera });
 
 const knockedOut: PlayedTurn = { p1: null, p2: move('Close Combat'), prevented: { p1: 'faint' } };
 const beforeMoving = await price(1, knockedOut, { kind: 'switch' }, { kind: 'tera' });
 
-test('knocked out before moving: priced against the real reply only', () => {
+test('knocked out before moving: both prices use a guess at the move', () => {
   const [switched] = beforeMoving;
   assert.equal(switched!.playedLabel, 'knocked out before moving');
   assert.equal(switched!.fixLabel, 'switch to Dragapult');
   assert.equal(typeof switched!.cost, 'number');
-  assert.equal(switched!.costExpected, null);
+  assert.equal(typeof switched!.costExpected, 'number');
 });
 
 test('losing a Pokémon that an immune teammate would have saved costs points', () => {
@@ -151,9 +152,21 @@ test('a legal fix that would do nothing keeps the turn, without a price', async 
     ['Shadow Ball', null, null, null]);
 });
 
-test('the opponent never acted: priced against the expected replies only', async () => {
-  const [other] = await price(2, { p1: move('Draco Meteor'), p2: null, prevented: { p2: 'faint' } }, { kind: 'other' });
-  assert.equal(other!.playedLabel, 'Draco Meteor');
+test('the opponent was knocked out before moving: both prices use a guess at the reply', async () => {
+  // Great Tusk only knows Close Combat, so that has to be the guess, with Tera only when the log shows it.
+  const fix: Fix = { kind: 'move', moveIds: ['shadowball'] };
+  const turn = game.turns[1]!;
+  for (const tera of [false, true]) {
+    const [guessed] = await priceAs({ ...turn, reply: { ...turn.reply, tera } },
+      { p1: move('Draco Meteor'), p2: null, prevented: { p2: 'faint' } }, fix);
+    const [known] = await price(2, { p1: move('Draco Meteor'), p2: move('Close Combat', tera) }, fix);
+    assert.equal(typeof guessed!.cost, 'number');
+    assert.deepEqual(guessed, known);
+  }
+});
+
+test('the opponent could not move: priced against the expected replies only', async () => {
+  const [other] = await price(2, { p1: move('Draco Meteor'), p2: null, prevented: { p2: 'par' } }, { kind: 'other' });
   assert.equal(other!.cost, null);
   assert.equal(typeof other!.costExpected, 'number');
   assert.notEqual(other!.fixLabel, null);

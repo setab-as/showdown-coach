@@ -91,9 +91,11 @@ export async function priceTurn({ board, turn, side, played, habits, sleepClause
     prove: false,
   });
 
-  const acted = matchPlayedSide(result, side, played, result.playedBounds);
-  const own = acted ?? guessMove(result, side, played, turn.played.tera);
-  const reply = matchPlayedSide(result, other, played, result.playedBounds);
+  // Both sides are read the same way, or turns that went well would be priced differently from turns that went badly.
+  const read = (who: Side, tera: boolean) =>
+    matchPlayedSide(result, who, played, result.playedBounds) ?? guessMove(result, who, played, tera);
+  const own = read(side, turn.played.tera);
+  const reply = read(other, turn.reply.tera);
   const legal = legalChoices(createRootPosition(board), side, { tera: true });
   const fitting = <T extends { choice: string }>(options: T[], habit: HabitTurn) =>
     fittingOptions(options, habit.fix, own?.choice ?? null, turn.own);
@@ -103,8 +105,7 @@ export async function priceTurn({ board, turn, side, played, habits, sleepClause
   return habits.filter(habit => fitting(legal, habit).length > 0).map(habit => {
     const fix = bestOf(fitting(result.perSide[side], habit));
     const cost = costOf && fix && reply ? costOf(fix.choice, reply.choice) : null;
-    // Against other replies the unknown move would have mattered, so a guess at it is not enough.
-    const costExpected = costOf && fix && acted && replies.length
+    const costExpected = costOf && fix && replies.length
       ? replies.reduce((sum, { choice, weight }) => sum + weight * costOf(fix.choice, choice), 0)
       : null;
     const priced = cost !== null || costExpected !== null;

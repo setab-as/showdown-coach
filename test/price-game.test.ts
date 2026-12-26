@@ -20,11 +20,11 @@ const stopped = habit('stayed-in', 12, 'Latios', { kind: 'switch' });
 const lockedOut = habit('skipped-removal', 12, 'Latios', { kind: 'move', moveIds: ['aurasphere'] });
 const switchedIn = habit('bad-switch-in', 15, 'Glimmora', { kind: 'other' });
 const noSuchMove = habit('skipped-removal', 15, 'Latios', { kind: 'move', moveIds: ['defog'] });
-const neverActed = habit('stayed-in', 19, 'Scizor', { kind: 'switch' });
+const opponentFell = habit('stayed-in', 19, 'Scizor', { kind: 'switch' });
 const pastTheEnd = [
   habit('stayed-in', 30, 'Latios', { kind: 'switch' }), habit('hit-immunity', 30, 'Latios', { kind: 'other' }),
 ];
-const habits = [stayedIn, teraHeld, stopped, lockedOut, switchedIn, noSuchMove, neverActed, ...pastTheEnd];
+const habits = [stayedIn, teraHeld, stopped, lockedOut, switchedIn, noSuchMove, opponentFell, ...pastTheEnd];
 
 const price = (some: HabitTurn[]) => priceGame({
   replay, game, habits: some, teamText, pricedWith: 'test settings',
@@ -59,9 +59,9 @@ test('a turn lost to paralysis is kept without a price', () => {
   assert.deepEqual([playedLabel, fixLabel, cost, costExpected], ['could not move', null, null, null]);
 });
 
-test('a reply the opponent never got to make leaves only the expected price', () => {
-  assert.equal(find(neverActed).cost, null);
-  assert.equal(typeof find(neverActed).costExpected, 'number');
+test('an opponent who was knocked out before moving still gives both prices', () => {
+  assert.equal(typeof find(opponentFell).cost, 'number');
+  assert.equal(typeof find(opponentFell).costExpected, 'number');
 });
 
 test('a turn that cannot be rebuilt still counts, and is listed once', () => {
