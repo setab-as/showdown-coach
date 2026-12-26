@@ -209,7 +209,9 @@ export function readGame(replay: ReplayData, side: Side, teamText: string | null
         pokemon.hp = posedAs.hp;
         pokemon.tera = posedAs.tera;
         pokemon.shown = [...new Set([...pokemon.shown, ...posedAs.shown.slice(atEntry[owner].shown.length)])];
-        Object.assign(posedAs, atEntry[owner]);
+        // The hit that broke the Illusion was on the Pokémon now revealed.
+        pokemon.killedBy = posedAs.killedBy;
+        Object.assign(posedAs, atEntry[owner], { killedBy: null });
         active[owner] = pokemon;
         break;
       }

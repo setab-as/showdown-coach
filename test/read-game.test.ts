@@ -312,6 +312,15 @@ test('an Illusion is read as the log shows it', () => {
   assert.deepEqual([after.species, after.hp, after.shown], ['Zoroark-Hisui', 30, ['hypervoice']]);
 });
 
+test('a hit that breaks an Illusion and knocks out still names the attack', () => {
+  const game = madeUp(['Great Tusk', 'Kingambit', 'Zoroark-Hisui'], ['Zapdos'], [
+    '|switch|p1a: Kingambit|Kingambit|100/100', '|turn|2',
+    '|move|p2a: Zapdos|Hurricane|p1a: Kingambit', '|-damage|p1a: Kingambit|0 fnt',
+    '|replace|p1a: Zoroark|Zoroark-Hisui', '|-end|p1a: Zoroark|Illusion', '|faint|p1a: Zoroark',
+  ]);
+  assert.deepEqual([game.turns[1]!.fainted, game.turns[1]!.faintedTo], ['Zoroark-Hisui', 'hurricane']);
+});
+
 test('Court Change moves the hazards and Revival Blessing brings a Pokémon back', () => {
   const game = madeUp(['Cinderace', 'Pawmot'], ['Zapdos'], [
     '|-sidestart|p1: PlayerOne|Spikes', '|turn|2',
