@@ -147,6 +147,8 @@ did with the fix.
 - It is priced twice: against what the opponent really did, and against what the engine expected them to do.
   The first is the number shown. It is fair on average, because the opponent chose without knowing the
   player's choice. The second is only a safety check, because the engine guessed replies poorly in the trial.
+- A Pokémon knocked out before it could move leaves no move in the log. The engine then guesses the move, for
+  either side, so turns that went well and turns that went badly are treated alike.
 - A turn that can't be rebuilt still counts toward the habit, but gets no price. A turn where the fix was not
   possible, such as being trapped or locked into a move, is dropped.
 - Results are saved per game with the engine version and settings, so a stopped run picks up where

@@ -368,8 +368,10 @@ export function priceGame(input: {
 | `prices are plausible` | each `cost` and `costExpected` is `null` or between -100 and 100 |
 | `the same input gives the same prices` | pricing twice gives equal results |
 | `a fix that was not possible drops the turn` | a `stayed-in` habit on a turn where the player had no switch is missing from `turns` |
-| `knocked out before moving` | `cost` is a number and `costExpected` is `null` |
-| `the opponent never acted` | `cost` is `null` and `costExpected` is a number |
+| `knocked out before moving` | both prices are numbers, using the engine's guess at the move |
+| `the opponent was knocked out before moving` | both prices are numbers, using the engine's guess at the reply |
+| `the opponent could not move` | after full paralysis, `cost` is `null` and `costExpected` is a number |
+| `a guessed move is not its own fix` | when the guess is the fix itself, both prices are `null` |
 | `a turn that cannot be rebuilt still counts` | a habit on a turn past the end of the log stays in `turns` with both prices `null`, and its number is in `notRebuilt` |
 | `pasted sets are used as they are` | for the pasted team, `build-teams` returns the same item, ability, moves, nature, EVs, IVs and Tera type |
 
@@ -379,7 +381,7 @@ export function priceGame(input: {
 - [ ] **Step 5: Implement `priceGame`:**
   1. One `reconstructBranchRuntime` call with `capturePositions` for the turns in `habits`.
   2. Per turn, `autoTurnSettings(faintedFraction, false)`, with Tera on for both sides if unused. Search it as in the trial: `searchPosition` for `matrix`, `searchTreesOrchestrated` for `mcts`.
-  3. Find the played moves with `matchPlayedSide`, or `phantomStayIn` for a side that never acted.
+  3. Find the played moves with `matchPlayedSide`, or `phantomStayIn` for a side that was knocked out before acting, the same way for both sides.
   4. Pick the fix: among options that fit `fix.kind`, the one with the highest `ev`. Only `tera` may use Tera, and it means the played move with Tera. `other` leaves out the played move, and for `bad-switch-in` every switch to that Pokémon.
   5. `cost` is fix minus played, one turn deeper, over the 16 seeds from `cellSeeds`, against the real reply. The played move and the fix use the same seeds. Times 50 for points, from the player's side.
   6. `costExpected` is the same, averaged over the engine's expected replies by their weights.
