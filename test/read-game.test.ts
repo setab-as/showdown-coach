@@ -236,12 +236,13 @@ test('a move the game makes by itself is not the choice', () => {
   assert.deepEqual(game.turns[2]!.opposing.shown, ['stealthrock', 'outrage']);
 });
 
-test('a choice stopped by an ability is no action', () => {
+test('a move stopped by an ability is still the choice', () => {
   const game = madeUp(['Kingambit'], ['Farigiraf'], [
+    '|move|p1a: Kingambit|Sucker Punch||[still]',
     '|cant|p2a: Farigiraf|ability: Armor Tail|Sucker Punch|[of] p1a: Kingambit',
     '|move|p2a: Farigiraf|Psychic|p1a: Kingambit',
   ]);
-  assert.deepEqual(game.turns[0]!.played, none);
+  assert.deepEqual(game.turns[0]!.played, move('suckerpunch'));
   assert.deepEqual(game.turns[0]!.reply, move('psychic'));
 });
 
