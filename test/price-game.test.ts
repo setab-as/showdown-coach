@@ -21,10 +21,15 @@ const lockedOut = habit('skipped-removal', 12, 'Latios', { kind: 'move', moveIds
 const switchedIn = habit('bad-switch-in', 15, 'Glimmora', { kind: 'other' });
 const noSuchMove = habit('skipped-removal', 15, 'Latios', { kind: 'move', moveIds: ['defog'] });
 const opponentFell = habit('stayed-in', 19, 'Scizor', { kind: 'switch' });
+// The first of these has no list of moves, which breaks the pricing of its turn.
+const broken = [
+  habit('skipped-removal', 16, 'Glimmora', { kind: 'move' } as unknown as Fix),
+  habit('stayed-in', 16, 'Glimmora', { kind: 'switch' }),
+];
 const pastTheEnd = [
   habit('stayed-in', 30, 'Latios', { kind: 'switch' }), habit('hit-immunity', 30, 'Latios', { kind: 'other' }),
 ];
-const habits = [stayedIn, teraHeld, stopped, lockedOut, switchedIn, noSuchMove, opponentFell, ...pastTheEnd];
+const habits = [stayedIn, teraHeld, stopped, lockedOut, switchedIn, noSuchMove, ...broken, opponentFell, ...pastTheEnd];
 
 const price = (some: HabitTurn[]) => priceGame({
   replay, game, habits: some, teamText, pricedWith: 'test settings',
@@ -64,9 +69,16 @@ test('an opponent who was knocked out before moving still gives both prices', ()
   assert.equal(typeof find(opponentFell).costExpected, 'number');
 });
 
-test('a turn that cannot be rebuilt still counts, and is listed once', () => {
-  for (const each of pastTheEnd) assert.deepEqual([find(each).cost, find(each).costExpected], [null, null]);
-  assert.deepEqual(priced.notRebuilt, [30]);
+test('a turn that cannot be rebuilt or priced still counts, and is listed once', () => {
+  for (const each of [...broken, ...pastTheEnd]) {
+    assert.deepEqual([find(each).fixLabel, find(each).cost, find(each).costExpected], [null, null, null]);
+  }
+  assert.equal(find(broken[0]!).playedLabel, 'Stealth Rock');
+  assert.deepEqual(priced.notRebuilt, [16, 30]);
+});
+
+test('an error that affects the whole game is thrown', async () => {
+  await assert.rejects(priceGame({ replay, game, habits, teamText, pricedWith: '', data: null as never }), TypeError);
 });
 
 test('the facts of the game are passed on', () => {

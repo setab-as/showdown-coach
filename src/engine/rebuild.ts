@@ -1,6 +1,7 @@
 import {
   buildChoiceLockContext, reconstructBranchRuntime, reconstructionReached, serializeLiveBattle, validateBranchRuntime,
 } from '@fulllifegames/eval-engine';
+import type { Battle } from '@pkmn/sim';
 import {
   finalPlayedTurn, getBranchSimulatorFormat, type parseReplayLogWithObservations, type ReplayData,
 } from '@fulllifegames/replay-core';
@@ -23,6 +24,14 @@ export async function rebuildTurns({ replay, teams, seen, turns }: {
   const lastTurn = finalPlayedTurn(snapshots);
   const snapshotFor = (turn: number) => snapshots[Math.min(turn, snapshots.length) - 1] ?? null;
   const positions = new Map<number, string>();
+  const save = (turn: number, battle: Battle) => {
+    if (!wanted.has(turn)) return;
+    try {
+      positions.set(turn, serializeLiveBattle(battle));
+    } catch {
+      // Only this turn is lost. Thrown on, the error would end the replay of the whole game.
+    }
+  };
 
   const runtime = await reconstructBranchRuntime({
     format: getBranchSimulatorFormat(replay),
@@ -33,19 +42,13 @@ export async function rebuildTurns({ replay, teams, seen, turns }: {
     playerNames: [replay.players[0]!, replay.players[1]!],
     choiceLocks: buildChoiceLockContext(replay.log, teams, observations),
     deadlineMs: MS_PER_TURN * lastTurn,
-    capturePositions: {
-      snapshotFor,
-      onPosition(turn, battle) {
-        if (wanted.has(turn)) positions.set(turn, serializeLiveBattle(battle));
-      },
-    },
+    capturePositions: { snapshotFor, onPosition: save },
   });
 
   // The turn it stops at is not always handed out above.
   const { battle } = runtime.battleStream;
-  if (wanted.has(lastTurn) && !positions.has(lastTurn) && battle
-    && !validateBranchRuntime(runtime) && reconstructionReached(runtime, lastTurn)) {
-    positions.set(lastTurn, serializeLiveBattle(battle));
+  if (!positions.has(lastTurn) && battle && !validateBranchRuntime(runtime) && reconstructionReached(runtime, lastTurn)) {
+    save(lastTurn, battle);
   }
   return positions;
 }

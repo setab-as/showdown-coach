@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { deserializeBattleExact } from '@fulllifegames/eval-engine';
 import { parseReplayLogWithObservations, type ReplayData } from '@fulllifegames/replay-core';
+import { State } from '@pkmn/sim';
 import { buildTeams } from '../src/engine/build-teams.ts';
 import { rebuildTurns } from '../src/engine/rebuild.ts';
 
@@ -30,4 +31,13 @@ test('the rebuilt board matches the log', () => {
 
 test('the last turn is rebuilt too', () => {
   assert.deepEqual(board(20), [['Latios', 64], ['Skeledirge', 100]]);
+});
+
+test('a board that cannot be saved is missing, and the others are kept', async t => {
+  const save = State.serializeBattle.bind(State);
+  t.mock.method(State, 'serializeBattle', (battle: Parameters<typeof save>[0]) => {
+    if (battle.turn === 9 || battle.turn === 20) throw new Error('cannot be saved');
+    return save(battle);
+  });
+  assert.deepEqual([...(await rebuildTurns({ replay, teams, seen, turns: [5, 9, 20] })).keys()], [5]);
 });

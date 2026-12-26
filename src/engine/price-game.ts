@@ -33,8 +33,11 @@ export async function priceGame({ replay, game, habits, teamText, data, pricedWi
     const played = parsePlayedActions(seen.snapshots[number]?.log ?? [], RULES);
     const board = boards.get(number);
     const turn = game.turns.find(each => each.turn === number);
-    if (board && turn) {
-      turns.push(...await priceTurn({ board, turn, side, played, habits: here, sleepClause }));
+    // An error in one turn must not lose the prices of the others.
+    const priced = board && turn
+      && await priceTurn({ board, turn, side, played, habits: here, sleepClause }).catch(() => null);
+    if (priced) {
+      turns.push(...priced);
     } else {
       notRebuilt.push(number);
       turns.push(...here.map(habit =>
