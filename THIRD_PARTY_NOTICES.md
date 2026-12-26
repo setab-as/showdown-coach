@@ -8,6 +8,7 @@ These files adapt code from [PS Dashboard](https://github.com/FullLifeGames/PSDa
 |---|---|
 | `src/set-data.ts` | `src/lib/smogon/stats-parse.ts`, `src/lib/smogon-sets.ts` |
 | `src/engine/published-sets.ts` | `src/lib/smogon-sets.ts` |
+| `src/engine/build-teams.ts` | `src/lib/app-team-build.ts`, `src/hooks/useTeamKnowledge.ts` |
 
 It is used under this licence:
 
