@@ -94,8 +94,9 @@ export async function priceAll({ games, user, teams, data, dir, workers, price, 
   const outcomes: ({ priced: PricedGame } | { failed: PriceRun['failed'][number] })[] = [];
   let next = 0;
   let done = 0;
+  let stopped = false;   // set when a taker fails, so that the others start no more games
   async function takeGames(): Promise<void> {
-    while (next < games.length) {
+    while (!stopped && next < games.length) {
       const index = next++;
       const replay = games[index]!;
       try {
@@ -103,7 +104,12 @@ export async function priceAll({ games, user, teams, data, dir, workers, price, 
       } catch (error) {
         outcomes[index] = { failed: { id: replay.id, reason: (error as Error).message } };
       }
-      onProgress?.(++done, games.length, replay.id);
+      try {
+        onProgress?.(++done, games.length, replay.id);
+      } catch (error) {
+        stopped = true;
+        throw error;
+      }
     }
   }
   const atOnce = Math.max(1, workers ?? defaultWorkers(availableParallelism(), freemem()));

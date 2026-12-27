@@ -209,6 +209,17 @@ describe('priceAll', { concurrency: true }, () => {
     assert.equal(asked.length, 2);
   });
 
+  test('one error from the progress report stops the other games too', async t => {
+    const { price, asked } = fakePrice(() => tick());
+    let calls = 0;
+    const failing = priceAll({
+      ...options(await tempDir(t)), games: [1, 2, 3, 4, 5, 6].map(replay), price,
+      onProgress: () => { if (++calls === 1) throw new Error('the screen is gone'); },
+    });
+    await assert.rejects(failing, /the screen is gone/);
+    assert.equal(asked.length, 2);   // the two in hand, and no others
+  });
+
   test('progress is reported once per game, however it ended', async t => {
     const dir = await tempDir(t);
     await priceAll({ ...options(dir), games: [replay(1)], price: fakePrice().price });
