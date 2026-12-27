@@ -88,7 +88,7 @@ Gen 9 OU · 30 games · 14 wins, 16 losses
    The opposing Pokémon had a type or a move that hits yours hard, and a teammate was safe to bring in.
    41 times in 22 of 30 games. Knocked out that turn 19 times.
    Mostly Iron Valiant (14 times). 1.1 times per win, 1.6 per loss.
-   Game 12, turn 8    You: Shadow Ball    Try: switch to Kingambit
+   Game 12, turn 8: Iron Valiant against Pecharunt    You: Shadow Ball    Try: switch to Kingambit
    ...
 
 2. Never set hazards

@@ -514,6 +514,7 @@ export function summarise(games: PricedGame[]): HabitReport;
 // src/summary.ts
 export interface Example {
   gameId: string; gameNumber: number; opponent: string; turn: number;
+  pokemon: string; versus: string;   // the player's Pokémon it is about, and the one it faced
   played: string;
   suggestion: string | null;   // the fix, when its price is 1 or more and its check is not below zero
 }
@@ -569,6 +570,7 @@ export function renderReport(report: HabitReport, options: {
 | `shows three habits in full and the rest in one line` | four in: the fourth is only in the `Also seen` line, with its count |
 | `the page shows no points` | no `pts`, `points` or `%` in the visible text |
 | `turns link to that turn of the replay` | `https://replay.pokemonshowdown.com/gen9ou-1?turn=8` |
+| `an example names both Pokémon` | `Game 12, turn 8` is followed by `: Iron Valiant against Pecharunt`, escaped, also in public mode |
 | `an example without a suggestion shows only what was played` | contains the played label and no `Try:` |
 | `one is written as one time` | `1 time in`, never `1 times` |
 | `opponents are hidden by default` | the opponent's name is absent, `Game 12` is present; with `showNames` the name is present |
