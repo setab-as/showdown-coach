@@ -617,10 +617,30 @@ Only saved public replays are included, so this may not represent all of your ga
 
 **Interfaces:**
 - Consumes: everything above.
-- Produces: `parseCli(argv: string[]): { user: string; games: number; showNames: boolean; publicMode: boolean }`, which throws an `Error` with a readable message.
+- Produces, in `src/cli.ts`:
 
-- [ ] **Step 1: Write the failing tests:** `--user` is required (message contains `--user`); `--games` defaults to 30; `--games 0`, `-5` and `abc` are rejected (message contains `--games`); `--show-names` and `--public` are off by default.
-- [ ] **Step 2: Implement `src/cli.ts`.** It runs fetch, teams, set data, `priceAll`, `summarise` and report in turn, prints one progress line per game, writes `report/index.html` and prints its path. With no games found it prints the notice and exits with code 1 without writing a page. Importing the file for tests must not start a run.
+```ts
+export interface CliOptions { user: string; games: number; showNames: boolean; publicMode: boolean }
+export function parseCli(argv: string[]): CliOptions;   // throws an Error with a readable message
+export function run(options: CliOptions, given: {
+  root: string;                         // holds data/, teams/ and report/
+  fetchJson: FetchJson;
+  log: (line: string) => void;
+  price?: (job: PriceJob) => Promise<PricedGame>;   // for tests
+}): Promise<number>;                    // the exit code
+```
+
+- [ ] **Step 1: Write the failing tests:** `--user` is required (message contains `--user`); `--games` defaults to 30; `--games 0`, `-5` and `abc` are rejected (message contains `--games`); `--show-names` and `--public` are off by default; an unknown option is rejected by name. And for `run`, with a made-up `fetchJson` and `price` in a temporary folder:
+
+| Test | Assertion |
+|---|---|
+| `a run writes the report` | code 0, `report/index.html` holds the player's name, its path and one line per game are logged |
+| `a public run writes its own file` | `report/public.html` exists without either player's name, and `report/index.html` is not touched |
+| `no games found writes no page` | code 1, the notice is logged, no `report` folder |
+| `no game could be read` | every game fails: code 1, the reasons are logged, no page |
+| `missing set data is said on the page` | the set data addresses fail: code 0, and the notice is in the page |
+| `games without a saved team are counted` | no `teams` folder: the page says a game was read without your team |
+- [ ] **Step 2: Implement `src/cli.ts`.** It runs fetch, teams, set data, `priceAll`, `summarise` and report in turn, prints one progress line per game, writes `report/index.html`, or `report/public.html` with `--public`, and prints its path. With no games found it prints the notice and exits with code 1 without writing a page. Importing the file for tests must not start a run.
 - [ ] **Step 3: Run `npm test` and `npm run check`.** Expected: all pass.
 - [ ] **Step 4: Run it for real** on the user's username with `--games 30`. Check three habit examples by hand against the replays. Stop the run partway once and confirm it resumes.
 - [ ] **Step 5: Update `README.md`:** what it does, how to install and run it, where to put teams, the limits, credit to PS Dashboard's engine by FullLifeGames with a link and what this project adds, and this line: `This is an unofficial fan project. It is not affiliated with Nintendo, The Pokémon Company, Smogon or Pokémon Showdown.`
