@@ -147,6 +147,9 @@ did with the fix.
 - It is priced twice: against what the opponent really did, and against what the engine expected them to do.
   The first is the number shown. It is fair on average, because the opponent chose without knowing the
   player's choice. The second is only a safety check, because the engine guessed replies poorly in the trial.
+- "Held Tera too long" is the exception, and the two prices swap roles. Its rule picks turns by the very hit that
+  Tera would have softened, so the price against the real reply is hindsight. The price against the expected
+  replies is the number shown, and the other one is the safety check.
 - A Pokémon knocked out before it could move leaves no move in the log. The engine then guesses the move, for
   either side, so turns that went well and turns that went badly are treated alike.
 - A turn that can't be rebuilt still counts toward the habit, but gets no price. A turn where the fix was not

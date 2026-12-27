@@ -398,13 +398,14 @@ export function priceGame(input: {
 
 **Interfaces:**
 - Consumes: `readGame`, `findHabitTurns`, `priceGame`, `teamFor`, `sideOf`.
+- A turn's *price* is `cost` and its *check* is `costExpected`. For `tera-held` the two swap, as the design explains. Every number below uses the price.
 - Produces:
 
 ```ts
 // src/price-all.ts
 export type PriceJob = Parameters<typeof priceGame>[0];
 export interface PriceRun { priced: PricedGame[]; failed: { id: string; reason: string }[] }
-export function pricedWithTag(teamText: string | null, habits: HabitTurn[]): string;   // engine version, short hash of the team and the habits
+export function pricedWithTag(teamText: string | null, habits: HabitTurn[]): string;   // engine version, pricing version, short hash of the team and the habits
 export function priceAll(options: {
   games: ReplayData[]; user: string; teams: string[]; data: SetData; dir: string;
   workers?: number;                                    // default: processor cores minus 1, at least 1
@@ -420,7 +421,7 @@ export interface HabitStats {
   averageCost: number | null; margin: number | null;   // margin is two standard errors
   totalCost: number;                                   // sum of the prices
   perWin: number | null; perLoss: number | null;       // null when there are no such games
-  examples: Example[];                                 // the 3 most costly
+  examples: Example[];                                 // the 3 most costly, only those above zero
 }
 export interface HabitReport {
   ranked: HabitStats[];        // in 3 or more games with a clear cost, most total points first
@@ -441,12 +442,14 @@ export function summarise(games: PricedGame[]): HabitReport;
 | `a clear cost is ranked` | costs 8, 10, 12 with positive `costExpected`: in `ranked`, `averageCost` 10, `margin` 2.31 within 0.01 |
 | `a noisy cost is not` | costs 20, -20, 3: in `unclear`, not in `ranked` |
 | `the safety check can hold a habit back` | costs 8, 10, 12 with `costExpected` averaging below zero: in `unclear` |
+| `held Tera uses the cautious price` | `tera-held` with `cost` 30, 30, 30 and `costExpected` 8, 10, 12: `averageCost` is 10. With `costExpected` averaging below zero: in `unclear` |
 | `habits rank by total points` | six turns at 5 come before three turns at 8 |
 | `turns without a price still count` | `cost: null` adds to `count` and not to `averageCost` or `totalCost` |
 | `fewer than three prices is unclear` | three games, two prices: in `unclear` |
 | `the most common Pokémon is named` | 2 of 5 turns names it; 1 of 5 each gives `null` |
 | `rates are null when there are no wins or no losses` | three wins: `perLoss` is `null` |
 | `under 15 games is a small sample` | 14 is, 15 is not |
+| `examples are the most costly turns` | costs 5, -3, 9, 7, 2: examples cost 9, 7, 5; a habit with only negative costs has none |
 
 - [ ] **Step 2: Write the failing `priceAll` tests**, passing a fake `price`:
 
@@ -458,11 +461,14 @@ export function summarise(games: PricedGame[]): HabitReport;
 | `a half-written save is priced again` | `<dir>/<id>.json` contains `{"id":`; no error, `price` is called, and the file is valid afterwards |
 | `one bad game does not stop the rest` | `price` throws for the second of three; `priced` has two and `failed` has its id and message |
 | `never runs more than the worker limit` | with `workers: 2`, no more than 2 run at once |
+| `saved games take their facts from the log` | a saved file with an old `luck` or `opponent`: the result has the ones just read, and `price` is not called |
+| `prices in a worker thread` | without `price`, the short saved game comes back priced, and the test ends without open threads |
+| `a worker that dies fails one game` | the game is in `failed` with a reason and the next game is still priced |
 
 - [ ] **Step 3: Run `npm test`.** Expected: the new tests FAIL.
-- [ ] **Step 4: Implement the three files.** Save to a temporary name and rename it when complete, so a stopped run leaves no half file. `gameNumber` is the game's position in the input, from 1.
+- [ ] **Step 4: Implement the three files.** Save to a temporary name and rename it when complete, so a stopped run leaves no half file. Raise the pricing version whenever `src/engine/` changes what a price means. Workers are reused and are given the set data once, not with every game. `gameNumber` is the game's position in the input, from 1.
 - [ ] **Step 5: Run `npm test` and `npm run check`.** Expected: all pass.
-- [ ] **Step 6: Commit** as `Price many games and add up the habits`.
+- [ ] **Step 6: Commit** in small pieces, each with its tests and passing both commands.
 
 ---
 
