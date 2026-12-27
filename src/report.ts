@@ -57,7 +57,7 @@ const STYLE = `
 @media (prefers-color-scheme: dark) {
   :root {
     --field: #1c2735; --panel: #131c27; --ink: #e6ecf4; --quiet: #a8b6c8; --edge: #3d4f65; --turn: #26364a;
-    --you: #8db8f7; --try: #82d592; --hit: #d95050; --left: #3c8f4c; --warn: #4a3d10; --warn-ink: #ffe9a3;
+    --you: #8db8f7; --try: #82d592; --hit: #d95050; --left: #3c8f4c;
   }
 }
 * { box-sizing: border-box; }
