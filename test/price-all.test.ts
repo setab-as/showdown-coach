@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setImmediate as tick, setTimeout as sleep } from 'node:timers/promises';
+import type { Worker } from 'node:worker_threads';
 import type { ReplayData } from '@fulllifegames/replay-core';
 import { defaultWorkers, startThreads } from '../src/engine/threads.ts';
 import { priceAll, pricedWithTag, setDataTag, type PriceJob } from '../src/price-all.ts';
@@ -233,7 +234,19 @@ describe('priceAll', { concurrency: true }, () => {
   });
 });
 
-// One after another, because the last test counts the threads left running.
+/** Counts the threads started from here on, and those of them that have stopped. */
+function watchThreads(t: TestContext) {
+  const seen = { started: 0, exited: 0 };
+  const watch = (worker: Worker) => {
+    seen.started++;
+    worker.once('exit', () => seen.exited++);
+  };
+  process.on('worker', watch);
+  t.after(() => process.off('worker', watch));
+  return seen;
+}
+
+// One after another, because these tests count every thread the process starts.
 describe('worker threads', () => {
   const fake = new URL('fixtures/fake-worker.ts', import.meta.url);
   const named = (name: string): ReplayData => ({ ...shortGame, id: `gen9ou-${name}` });
@@ -265,13 +278,13 @@ describe('worker threads', () => {
   });
 
   test('prices in a worker thread', async t => {
+    const threads = watchThreads(t);
     const run = await priceAll({ ...options(await tempDir(t)), games: [opening], workers: undefined });
     assert.deepEqual(run.failed, []);
     const [{ id, turns }] = run.priced as [PricedGame];
     assert.equal(id, shortGame.id);
     assert.ok(turns.some(({ cost }) => cost !== null));
-    const { workers } = process.report.getReport() as unknown as { workers: unknown[] };
-    assert.equal(workers.length, 0, 'a worker is still running');
+    assert.deepEqual(threads, { started: 1, exited: 1 });
   });
 });
 
