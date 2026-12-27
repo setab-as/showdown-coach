@@ -42,6 +42,9 @@
 | `src/engine/internals.ts` | The engine functions it does not export |
 | `src/engine/price-game.ts` | Price the habit turns of one game |
 | `src/engine/worker.ts` | Run `priceGame` in a worker thread |
+| `src/engine/threads.ts` | Start, reuse and close the worker threads |
+| `src/engine/version.ts` | The engine and pricing versions |
+| `src/files.ts` | Save files so that a stop leaves no half file |
 | `src/price-all.ts` | Price many games, saving each one |
 | `src/summary.ts` | Add up habits across games |
 | `src/report.ts` | Turn the summary into HTML |
@@ -405,7 +408,8 @@ export function priceGame(input: {
 // src/price-all.ts
 export type PriceJob = Parameters<typeof priceGame>[0];
 export interface PriceRun { priced: PricedGame[]; failed: { id: string; reason: string }[] }
-export function pricedWithTag(teamText: string | null, habits: HabitTurn[]): string;   // engine version, pricing version, short hash of the team and the habits
+export function setDataTag(data: SetData): string;   // short hash of the usage stats, Tera types and published sets
+export function pricedWithTag(teamText: string | null, habits: HabitTurn[], dataTag: string): string;   // engine version, pricing version, short hash of the team, the habits and the set data
 export function priceAll(options: {
   games: ReplayData[]; user: string; teams: string[]; data: SetData; dir: string;
   workers?: number;                                    // default: processor cores minus 1, at least 1
@@ -458,6 +462,7 @@ export function summarise(games: PricedGame[]): HabitReport;
 | `results keep the order of the games` | even when the first game finishes last |
 | `saved games are not priced again` | a second run never calls `price` |
 | `a changed team or rule prices the game again` | same game, edited team text: `price` is called |
+| `other set data prices the game again` | priced once with empty set data, then with filled data: `price` is called again. With the same data: it is not |
 | `a half-written save is priced again` | `<dir>/<id>.json` contains `{"id":`; no error, `price` is called, and the file is valid afterwards |
 | `one bad game does not stop the rest` | `price` throws for the second of three; `priced` has two and `failed` has its id and message |
 | `never runs more than the worker limit` | with `workers: 2`, no more than 2 run at once |
