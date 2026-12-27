@@ -156,6 +156,7 @@ export function readGame(replay: ReplayData, side: Side, teamText: string | null
   let anyMove = false;                               // chosen switches all come before the first move
   let attack: { by: Side; id: string; chosen: boolean } | null = null;
   let outAtStart: Pokemon | undefined;
+  let played = false;                                // a line that only a turn being played has
 
   for (const parts of lines) {
     const [, type, who = '', detail = ''] = parts;
@@ -181,10 +182,12 @@ export function readGame(replay: ReplayData, side: Side, teamText: string | null
         anyMove = false;
         attack = null;
         outAtStart = active[other];
+        played = false;
         break;
       }
       case 'switch':
       case 'drag': {
+        played = true;
         const { owner, pokemon } = find(who);
         const leaving = active[owner];
         if (leaving) Object.assign(leaving, { changedTypes: null, addedTypes: [], transformed: false });
@@ -220,6 +223,7 @@ export function readGame(replay: ReplayData, side: Side, teamText: string | null
         find(who).pokemon.forme = speciesOf(detail);
         break;
       case 'move': {
+        played = true;
         const { owner, pokemon } = find(who);
         const id = toId(detail);
         // Called by another move, an ability or an item. A locked move is still the Pokémon's own.
@@ -234,6 +238,7 @@ export function readGame(replay: ReplayData, side: Side, teamText: string | null
         break;
       }
       case 'cant': {
+        played = true;
         // An ability that blocks a move is named first, with the Pokémon it stopped under [of].
         const stopped = parts.find(part => part.startsWith('[of] '))?.slice(5) ?? who;
         const [owner] = ident(stopped);
@@ -244,6 +249,10 @@ export function readGame(replay: ReplayData, side: Side, teamText: string | null
         if (LOST_TURN_REASONS.includes(detail)) luckOf(owner).lostTurns++;
         break;
       }
+      case '-activate':
+        // Hurting itself in confusion writes no move or cant line.
+        if (detail === 'confusion') played = true;
+        break;
       case '-enditem':
         // With a [from], another move took the item, so it forces nothing.
         if (!from && FORCED_SWITCH_ITEMS.includes(toId(detail))) {
@@ -316,6 +325,8 @@ export function readGame(replay: ReplayData, side: Side, teamText: string | null
         break;
     }
   }
+  // A forfeit or a timeout ends the game at the start of a turn, which then has nothing to judge.
+  if (!played) turns.pop();
 
   return {
     id: replay.id,

@@ -16,6 +16,7 @@ const turnOf = (turns: GameTurn[], number: number) => turns.find(turn => turn.tu
 /**
  * A made-up game: preview of the listed species, both leads, then the given lines.
  * `|turn|1` is added before them. A Pokémon's nickname is the name after `p1a: `.
+ * A game that would end on a new turn gets one more line, so that the turn counts as played and can be looked at.
  */
 function madeUp(mine: string[], theirs: string[], lines: string[], teamText: string | null = null, side: Side = 'p1') {
   const lead = (slot: string, species: string) => `|switch|${slot}a: ${nick(species)}|${species.replace('-*', '')}|100/100`;
@@ -24,6 +25,7 @@ function madeUp(mine: string[], theirs: string[], lines: string[], teamText: str
     ...mine.map(species => `|poke|p1|${species}|`),
     ...theirs.map(species => `|poke|p2|${species}|`),
     '|start', lead('p1', mine[0]!), lead('p2', theirs[0]!), '|turn|1', ...lines,
+    ...((lines.at(-1) ?? '|turn|1').startsWith('|turn|') ? [`|cant|p2a: ${nick(theirs[0]!)}|recharge`] : []),
   ].join('\n');
   const replay = { id: 'gen9ou-2', format: '[Gen 9] OU', formatid: 'gen9ou', players: ['PlayerOne', 'PlayerTwo'], uploadtime: 1, views: 0, log };
   return readGame(replay, side, teamText);
@@ -336,4 +338,24 @@ test('Court Change moves the hazards and Revival Blessing brings a Pokémon back
   assert.deepEqual([swapped!.ownHazards, swapped!.opposingHazards], [[], ['spikes']]);
   assert.deepEqual(down!.bench, []);
   assert.deepEqual(revived!.bench.map(mon => [mon.species, mon.hp]), [['Pawmot', 50]]);
+});
+
+test('a turn nobody played is left out', () => {
+  const played = '|move|p1a: Great Tusk|Earthquake|p2a: Zapdos';
+  for (const ending of [['|-message|PlayerTwo forfeited.'], ['|-message|PlayerTwo lost due to inactivity.'], []]) {
+    const game = madeUp(['Great Tusk'], ['Zapdos'], [played, '|', '|turn|2', '|', ...ending, '|win|PlayerOne']);
+    assert.deepEqual(game.turns.map(turn => turn.turn), [1], ending[0]);
+    assert.equal(game.result, 'win');
+  }
+});
+
+test('a last turn that was played is kept, also when neither side could move', () => {
+  const lastTurn = (...lines: string[]) =>
+    madeUp(['Great Tusk', 'Kingambit'], ['Zapdos'], ['|turn|2', ...lines, '|win|PlayerOne']).turns.length;
+  assert.equal(lastTurn('|move|p1a: Great Tusk|Earthquake|p2a: Zapdos'), 2);
+  assert.equal(lastTurn('|switch|p1a: Kingambit|Kingambit|100/100'), 2);
+  assert.equal(lastTurn('|drag|p1a: Kingambit|Kingambit|100/100'), 2);
+  assert.equal(lastTurn('|cant|p1a: Great Tusk|par', '|cant|p2a: Zapdos|flinch'), 2);
+  // Hurting itself in confusion writes neither a move nor a cant line.
+  assert.equal(lastTurn('|-activate|p1a: Great Tusk|confusion', '|-damage|p1a: Great Tusk|80/100|[from] confusion'), 2);
 });
