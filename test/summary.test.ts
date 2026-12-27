@@ -106,7 +106,7 @@ describe('summarise', () => {
     assert.deepEqual(list.map(each => each.suggestion), Array(3).fill('switch to Scizor'));
     assert.deepEqual(list.map(each => each.turn), [11, 12, 10]);
     assert.deepEqual(list[0], {
-      gameId: 'gen9ou-2', gameNumber: 2, opponent: 'PlayerTwo', turn: 11,
+      gameId: 'gen9ou-2', gameNumber: 2, opponent: 'PlayerTwo', turn: 11, pokemon: 'Latios', versus: 'Kyurem',
       played: 'Draco Meteor', suggestion: 'switch to Scizor',
     });
   });

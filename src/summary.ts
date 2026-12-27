@@ -2,6 +2,7 @@ import type { Game, HabitId, LuckCount, PricedGame, PricedTurn } from './types.t
 
 export interface Example {
   gameId: string; gameNumber: number; opponent: string; turn: number;
+  pokemon: string; versus: string;   // the player's Pokémon and the one it faced, as in the habit turn
   played: string;
   suggestion: string | null;   // the fix, when its price is 1 or more and its check is not below zero
 }
@@ -61,6 +62,7 @@ function examplesOf(found: Found[]): Example[] {
     .slice(0, EXAMPLES)
     .map(({ game, gameNumber, turn, gain }) => ({
       gameId: game.id, gameNumber, opponent: game.opponent, turn: turn.turn,
+      pokemon: turn.pokemon, versus: turn.versus,
       played: turn.playedLabel, suggestion: gain === null ? null : turn.fixLabel,
     }));
 }

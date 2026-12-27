@@ -6,6 +6,7 @@ import type { HabitId } from '../src/types.ts';
 
 const example = (extra: Partial<Example> = {}): Example => ({
   gameId: 'gen9ou-1', gameNumber: 12, opponent: 'PlayerTwo', turn: 8,
+  pokemon: 'Iron Valiant', versus: 'Pecharunt',
   played: 'Shadow Ball', suggestion: 'switch to Kingambit', ...extra,
 });
 
@@ -55,7 +56,7 @@ describe('renderReport', () => {
       + 'The opposing Pokémon had a type or a move that hits yours hard, and a teammate was safe to bring in. '
       + '41 times in 22 of 30 games. Knocked out that turn 19 times. '
       + 'Mostly Iron Valiant (14 times). 1.1 times per win, 1.6 per loss. '
-      + 'Game 12, turn 8 You: Shadow Ball Try: switch to Kingambit'), text(render()));
+      + 'Game 12, turn 8: Iron Valiant against Pecharunt You: Shadow Ball Try: switch to Kingambit'), text(render()));
   });
 
   test('every habit has its own title and explanation', () => {
@@ -104,6 +105,14 @@ describe('renderReport', () => {
     assert.match(render(), /<a href="https:\/\/replay\.pokemonshowdown\.com\/gen9ou-1\?turn=8" target="_blank" rel="noopener noreferrer">Game 12, turn 8<\/a>/);
   });
 
+  test('an example names both Pokémon', () => {
+    const who = 'Game 12, turn 8: Iron Valiant against Pecharunt';
+    assert.ok(text(render()).includes(who), text(render()));
+    // The link is on the game and turn alone.
+    assert.match(render(), />Game 12, turn 8<\/a>: Iron Valiant against Pecharunt/);
+    assert.ok(text(render({}, { showNames: true })).includes(`${who} (playing PlayerTwo)`));
+  });
+
   test('an id that is not plain gets no link', () => {
     for (const gameId of ['gen9ou-1?x', '../gen9ou', 'Gen9OU-1', '"><b>', '']) {
       const html = render({ habits: [habit('stayed-in', { examples: [example({ gameId })] })] });
@@ -144,7 +153,7 @@ describe('renderReport', () => {
     const hidden = render();
     assert.doesNotMatch(hidden, /PlayerTwo/);
     assert.match(text(hidden), /Game 12/);
-    assert.match(text(render({}, { showNames: true })), /Game 12, turn 8 vs PlayerTwo/);
+    assert.match(text(render({}, { showNames: true })), /\(playing PlayerTwo\)/);
   });
 
   test("the player's name is in the heading", () => {
@@ -161,7 +170,8 @@ describe('renderReport', () => {
   test('public mode hides names, links and ids', () => {
     const html = render({ habits: four }, { publicMode: true, showNames: true, failed });
     assert.doesNotMatch(html, /PlayerOne|PlayerTwo|PlayerThree|replay\.pokemonshowdown\.com|gen9ou-|<a /);
-    assert.match(text(html), /Game 12, turn 8/);
+    assert.match(text(html), /Game 12, turn 8: Iron Valiant against Pecharunt/);
+    assert.doesNotMatch(text(html), /playing/);
     assert.match(text(html), /1 game could not be read\./);
     assert.match(text(render({}, { publicMode: true, failed: [...failed, ...failed] })), /2 games could not be read\./);
   });
@@ -169,13 +179,13 @@ describe('renderReport', () => {
   test('names cannot break the page', () => {
     const bad = '<img src=x onerror="a(\'b\')">&';
     const safe = '&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt;&amp;';
-    const examples = [example({ opponent: bad, played: bad, suggestion: bad })];
+    const examples = [example({ opponent: bad, pokemon: bad, versus: bad, played: bad, suggestion: bad })];
     const html = render(
       { habits: [habit('stayed-in', { examples, mostly: { pokemon: bad, count: 14 } })] },
       { user: bad, showNames: true, notices: [bad], failed: [{ id: bad, reason: bad }] });
     assert.ok(!html.includes('<img'));
-    // Title, heading, opponent, played, suggestion, Pokémon, notice, failed id and failed reason.
-    assert.equal(html.split(safe).length - 1, 9);
+    // Title, heading, both Pokémon, opponent, played, suggestion, usual Pokémon, notice, and a failed id and reason.
+    assert.equal(html.split(safe).length - 1, 11);
   });
 
   test('notices and missing facts are reported', () => {

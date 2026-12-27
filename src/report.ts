@@ -77,7 +77,7 @@ a:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
 .turns li { border-left: 3px solid var(--line); margin-bottom: 0.9rem; padding-left: 0.8rem; }
 .turns p { margin: 0; }
 .try { color: var(--mark); font-weight: 600; }
-.versus { color: var(--quiet); }
+.opponent { color: var(--quiet); }
 .rest, .limits { border-top: 1px solid var(--line); padding-top: 1rem; }
 .rest h2, .limits h2 { font-size: 1.1rem; }
 .limits { margin-top: 2rem; color: var(--quiet); font-size: 0.95rem; }
@@ -106,11 +106,11 @@ function turnName({ gameId, gameNumber, turn }: Example, publicMode: boolean): s
 }
 
 function exampleItem(example: Example, showNames: boolean, publicMode: boolean): string {
-  const versus = showNames && !publicMode
-    ? ` <span class="versus">vs ${escape(example.opponent)}</span>` : '';
+  const opponent = showNames && !publicMode
+    ? ` <span class="opponent">(playing ${escape(example.opponent)})</span>` : '';
   const suggestion = example.suggestion === null ? '' : `\n<p class="try">Try: ${escape(example.suggestion)}</p>`;
   return `<li>
-<p>${turnName(example, publicMode)}${versus}</p>
+<p>${turnName(example, publicMode)}: ${escape(example.pokemon)} against ${escape(example.versus)}${opponent}</p>
 <p>You: ${escape(example.played)}</p>${suggestion}
 </li>`;
 }
