@@ -47,44 +47,64 @@ const LIMITS = [
 
 const SHOWN_IN_FULL = 3;
 
+// Drawn from Showdown itself: turns look like its battle log, and the bars like its HP bars.
 const STYLE = `
 :root {
   color-scheme: light dark;
-  --paper: #f7f9f8; --ink: #17211f; --quiet: #4d5c59; --line: #c9d4d1; --mark: #0b5d73; --warn: #7a4a00;
+  --field: #d5e0ea; --panel: #ffffff; --ink: #1b2433; --quiet: #4b586b; --edge: #a9b9c9; --turn: #e4ebf2;
+  --you: #2456a8; --try: #17692e; --hit: #cf3b3b; --left: #45a857; --warn: #fff0b8; --warn-ink: #4f3c00;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --paper: #121817; --ink: #e6ecea; --quiet: #a5b4b0; --line: #313f3c; --mark: #7fc8dc; --warn: #e7b866; }
+  :root {
+    --field: #1c2735; --panel: #131c27; --ink: #e6ecf4; --quiet: #a8b6c8; --edge: #3d4f65; --turn: #26364a;
+    --you: #8db8f7; --try: #82d592; --hit: #d95050; --left: #3c8f4c; --warn: #4a3d10; --warn-ink: #ffe9a3;
+  }
 }
 * { box-sizing: border-box; }
 body {
-  margin: 0 auto; max-width: 42rem; padding: 2rem 1.25rem 3rem;
-  background: var(--paper); color: var(--ink); overflow-wrap: anywhere;
-  font: 1.0625rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  margin: 0; background: var(--field); color: var(--ink); overflow-wrap: anywhere;
+  font: 0.875rem/1.6 Verdana, Geneva, "DejaVu Sans", sans-serif;
 }
-h1, h2 { font-family: Charter, "Iowan Old Style", Cambria, Georgia, serif; line-height: 1.25; text-wrap: balance; }
-h1 { margin: 0 0 0.25rem; font-size: 2rem; }
-h2 { margin: 0 0 0.4rem; font-size: 1.35rem; }
+header { background: #2d4a78; color: #ffffff; padding: 1.1rem max(1rem, (100% - 62rem) / 2); }
+main, footer { width: min(62rem, 100% - 2rem); margin-inline: auto; }
+h1, h2 { margin: 0; line-height: 1.35; }
+h1 { font-size: 1.375rem; }
+h2 { font-size: 1rem; }
 p { margin: 0 0 0.5rem; }
-a { color: var(--mark); text-underline-offset: 0.15em; }
-a:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
-.summary, .why { color: var(--quiet); }
-.warning { margin-top: 1rem; color: var(--warn); font-weight: 600; }
-.habits { margin: 2rem 0; padding: 0 0 0 2rem; }
-.none { margin: 2rem 0; }
-.habits > li { margin-bottom: 2.5rem; border-top: 2px solid var(--ink); padding-top: 0.75rem; }
-.habits > li::marker { font: 700 1.35rem Charter, "Iowan Old Style", Cambria, Georgia, serif; }
-.turns { list-style: none; margin: 1rem 0 0; padding: 0; }
-.turns li { border-left: 3px solid var(--line); margin-bottom: 0.9rem; padding-left: 0.8rem; }
-.turns p { margin: 0; }
-.try { color: var(--mark); font-weight: 600; }
-.opponent { color: var(--quiet); }
-.rest, .limits { border-top: 1px solid var(--line); padding-top: 1rem; }
-.rest h2, .limits h2 { font-size: 1.1rem; }
-.limits { margin-top: 2rem; color: var(--quiet); font-size: 0.95rem; }
-ul { padding-left: 1.2rem; }
-@media (max-width: 26rem) {
-  h1 { font-size: 1.6rem; }
-  .habits { padding-left: 1.4rem; }
+.summary { margin-bottom: 0; }
+.warning {
+  margin-top: 0.75rem; padding: 0.35rem 0.6rem; border-radius: 3px; background: var(--warn); color: var(--warn-ink);
+}
+a { color: inherit; }
+a:focus-visible { outline: 2px solid var(--you); outline-offset: 2px; }
+.habits { list-style: none; margin: 1.25rem auto; padding: 0; counter-reset: habit; }
+.habits > li {
+  display: grid; grid-template-columns: 19rem minmax(0, 1fr); margin-bottom: 1rem;
+  border: 1px solid var(--edge); border-radius: 4px; overflow: hidden; background: var(--panel); counter-increment: habit;
+}
+.facts { padding: 0.9rem 1rem; }
+.habit { margin-bottom: 0.4rem; }
+.habit::before { content: counter(habit) ". "; }
+.why { color: var(--quiet); }
+.bar {
+  height: 0.75rem; margin: 0.9rem 0 0.5rem; border: 1px solid var(--ink); border-radius: 3px;
+  overflow: hidden; background: var(--left);
+}
+.bar span { display: block; height: 100%; background: var(--hit); }
+.turns { list-style: none; margin: 0; padding: 0 0 0.5rem; border-left: 1px solid var(--edge); }
+.turns p { margin: 0; padding: 0.1rem 0.8rem; }
+.turns .turn { margin: 0 0 0.25rem; padding-block: 0.25rem; background: var(--turn); }
+.turns li + li { margin-top: 0.6rem; }
+.you b { color: var(--you); }
+.try b { color: var(--try); }
+.none, .rest, .limits { padding: 0.9rem 1rem; border: 1px solid var(--edge); border-radius: 4px; background: var(--panel); }
+.none { margin: 1.25rem 0 1rem; }
+.rest p:last-child { margin-bottom: 0; }
+.limits { margin-block: 1rem 2rem; }
+.limits ul, .rest ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+@media (max-width: 44rem) {
+  .habits > li { grid-template-columns: minmax(0, 1fr); }
+  .turns { border-left: 0; }
 }
 `;
 
@@ -108,10 +128,10 @@ function turnName({ gameId, gameNumber, turn }: Example, publicMode: boolean): s
 function exampleItem(example: Example, showNames: boolean, publicMode: boolean): string {
   const opponent = showNames && !publicMode
     ? ` <span class="opponent">(playing ${escapeHtml(example.opponent)})</span>` : '';
-  const suggestion = example.suggestion === null ? '' : `\n<p class="try">Try: ${escapeHtml(example.suggestion)}</p>`;
+  const suggestion = example.suggestion === null ? '' : `\n<p class="try"><b>Try:</b> ${escapeHtml(example.suggestion)}</p>`;
   return `<li>
-<p>${turnName(example, publicMode)}: ${escapeHtml(example.pokemon)} against ${escapeHtml(example.versus)}${opponent}</p>
-<p>You: ${escapeHtml(example.played)}</p>${suggestion}
+<p class="turn">${turnName(example, publicMode)}: ${escapeHtml(example.pokemon)} against ${escapeHtml(example.versus)}${opponent}</p>
+<p class="you"><b>You:</b> ${escapeHtml(example.played)}</p>${suggestion}
 </li>`;
 }
 
@@ -122,11 +142,16 @@ function habitItem(habit: HabitStats, totalGames: number, showNames: boolean, pu
     ? `Mostly ${escapeHtml(habit.mostly.pokemon)} (${counted(habit.mostly.count, 'time')}). ` : '';
   // A rate is written with a decimal, such as "1.0 times", so it always takes the plural.
   const rates = `${rate(habit.perWin)} times per win, ${rate(habit.perLoss)} per loss.`;
+  // The red part is the share of games with the habit. The line under it says the same in words.
+  const share = Math.round(100 * habit.games / totalGames);
   return `<li>
+<div class="facts">
 <h2 class="habit">${title}</h2>
 <p class="why">${explanation}</p>
+<div class="bar" aria-hidden="true"><span style="width: ${share}%"></span></div>
 <p>${counted(habit.count, 'time')} in ${habit.games} of ${counted(totalGames, 'game')}.${knockedOut}</p>
 <p>${mostly}${rates}</p>
+</div>
 <ul class="turns">
 ${habit.examples.map(example => exampleItem(example, showNames, publicMode)).join('\n')}
 </ul>
@@ -158,12 +183,9 @@ export function renderReport(report: HabitReport, { user, showNames, publicMode,
 }): string {
   const { habits, games, notRebuilt } = report;
   const heading = publicMode ? 'Habits to work on' : `Habits to work on, ${escapeHtml(user)}`;
-  const summary = [
-    'Gen 9 OU',
-    counted(games.total, 'game'),
+  const summary = `Gen 9 OU, ${counted(games.total, 'game')}: ${
     [counted(games.wins, 'win'), counted(games.losses, 'loss', 'losses'),
-      ...(games.ties ? [counted(games.ties, 'tie')] : [])].join(', '),
-  ].join(' · ');
+      ...(games.ties ? [counted(games.ties, 'tie')] : [])].join(', ')}`;
 
   const full = habits.slice(0, SHOWN_IN_FULL);
   const others = habits.slice(SHOWN_IN_FULL).map(habit =>
@@ -187,7 +209,7 @@ export function renderReport(report: HabitReport, { user, showNames, publicMode,
 </header>`,
     '<main>',
     full.length
-      ? `<ol class="habits">
+      ? `<ol class="habits" role="list">
 ${full.map(habit => habitItem(habit, games.total, showNames, publicMode)).join('\n')}
 </ol>`
       : '<p class="none">No habit showed up in three or more games.</p>',

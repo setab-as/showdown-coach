@@ -45,9 +45,9 @@ describe('renderReport', () => {
   });
 
   test('starts with the games and their results', () => {
-    assert.match(text(render()), /Gen 9 OU · 30 games · 14 wins, 16 losses/);
+    assert.match(text(render()), /Gen 9 OU, 30 games: 14 wins, 16 losses/);
     assert.match(text(render({ games: { total: 3, wins: 1, losses: 1, ties: 1 } })),
-      /Gen 9 OU · 3 games · 1 win, 1 loss, 1 tie/);
+      /Gen 9 OU, 3 games: 1 win, 1 loss, 1 tie/);
   });
 
   test('a habit is shown with its title, explanation, numbers and example', () => {
@@ -137,7 +137,7 @@ describe('renderReport', () => {
     }));
     assert.match(page, /1 time in 1 of 1 game\. Knocked out that turn 1 time\. Mostly Latios \(1 time\)/);
     assert.match(page, /\(1 time in 1 game\)/);
-    assert.match(page, /1 game · 1 win, 0 losses/);
+    assert.match(page, /1 game: 1 win, 0 losses/);
     assert.match(page, /Luck: 1 crit, miss or lost turn went against you, 0 went your way\./);
     assert.doesNotMatch(page, /(?<![.\d])\b1 (times|games|wins|losses|ties|crits)\b/);
   });

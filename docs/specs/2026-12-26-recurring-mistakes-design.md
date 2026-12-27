@@ -85,7 +85,7 @@ opens the finished report.
 It shows progress per game, then writes one HTML file to open in a browser:
 
 ```
-Gen 9 OU · 30 games · 14 wins, 16 losses
+Gen 9 OU, 30 games: 14 wins, 16 losses
 
 1. Stayed in against something that beats your Pokémon
    The opposing Pokémon had a type or a move that hits yours hard, and a teammate was safe to bring in.
