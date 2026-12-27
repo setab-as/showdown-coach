@@ -66,8 +66,8 @@ The page is written to `report/index.html`. Open it in a browser.
 
 Only battles saved as public replays can be read, so save your replays and leave them public.
 
-A run takes minutes rather than seconds. You can stop it: games already finished are kept and are not worked
-out again.
+A first run with many games can take 20 minutes or more. You can stop it: games already finished are kept and
+are not worked out again.
 
 ## Add your teams
 

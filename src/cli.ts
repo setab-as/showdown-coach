@@ -63,7 +63,8 @@ export async function run({ user, games: count, showNames, publicMode }: CliOpti
   const data = await loadSetData({ dir: join(root, 'data', 'sets'), fetchJson });
   data.notices.forEach(line => log(line));
 
-  log('This can take a few minutes. It is safe to stop: finished games are kept for the next run.');
+  log('A first run with many games can take 20 minutes or more. It is safe to stop: '
+    + 'finished games are kept for the next run.');
   const { priced, failed } = await priceAll({
     games: found.games, user, teams, data, dir: join(root, 'data', 'prices'), price,
     onProgress: (done, total) => log(`Game ${done} of ${total} done`),

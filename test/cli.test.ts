@@ -108,6 +108,7 @@ describe('a run', () => {
     assert.deepEqual(lines.filter(line => /^Game \d/.test(line)),
       ['Game 1 of 3 done', 'Game 2 of 3 done', 'Game 3 of 3 done']);
     assert.equal(lines.filter(line => /safe to stop/.test(line)).length, 1);
+    assert.match(log, /first run with many games can take 20 minutes or more\. It is safe to stop/);
     assert.ok(lines.at(-1)!.endsWith(join(root, 'report', 'index.html')), lines.at(-1));
   });
 
