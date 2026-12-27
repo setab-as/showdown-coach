@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setImmediate as tick, setTimeout as sleep } from 'node:timers/promises';
 import type { ReplayData } from '@fulllifegames/replay-core';
-import { priceAll, pricedWithTag, startThreads, type PriceJob } from '../src/price-all.ts';
+import { defaultWorkers, priceAll, pricedWithTag, startThreads, type PriceJob } from '../src/price-all.ts';
 import type { SetData } from '../src/set-data.ts';
 import type { HabitTurn, PricedGame } from '../src/types.ts';
 
@@ -248,6 +248,21 @@ describe('worker threads', () => {
     assert.ok(turns.some(({ cost }) => cost !== null));
     const { workers } = process.report.getReport() as unknown as { workers: unknown[] };
     assert.equal(workers.length, 0, 'a worker is still running');
+  });
+});
+
+describe('defaultWorkers', () => {
+  const GB = 1024 ** 3;
+
+  test('leaves one core free, where there is memory for that', () => {
+    assert.equal(defaultWorkers(12, 64 * GB), 11);
+    assert.equal(defaultWorkers(1, 64 * GB), 1);
+  });
+
+  test('starts no more workers than fit in free memory, and at least one', () => {
+    const few = defaultWorkers(12, 3 * GB);
+    assert.ok(few > 1 && few < 11, `${few}`);
+    assert.equal(defaultWorkers(12, 0), 1);
   });
 });
 

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
-import { availableParallelism } from 'node:os';
+import { availableParallelism, freemem } from 'node:os';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import type { ReplayData } from '@fulllifegames/replay-core';
@@ -24,9 +24,15 @@ const ENGINE_VERSION: string = JSON.parse(readFileSync(
   new URL('../node_modules/@fulllifegames/eval-engine/package.json', import.meta.url), 'utf8')).version;
 
 const WORKER = new URL('./engine/worker.ts', import.meta.url);
+const BYTES_PER_WORKER = 1024 ** 3;   // a worker was measured at just under this while pricing
 
 /** What a worker sends back for one job. */
 export type PriceReply = { priced: PricedGame } | { error: string };
+
+/** One core is left free, and no more workers are started than fit in free memory. */
+export function defaultWorkers(cores: number, freeBytes: number): number {
+  return Math.max(1, Math.min(cores - 1, Math.floor(freeBytes / BYTES_PER_WORKER)));
+}
 
 /**
  * Prices games in worker threads. A thread is started when a job finds none waiting, so there are never more than
@@ -110,7 +116,7 @@ async function loadSaved(path: string, id: string, pricedWith: string): Promise<
 /** Prices the habits of many games, several at a time. Each is saved in `dir`, so a stopped run resumes. */
 export async function priceAll({ games, user, teams, data, dir, workers, price, onProgress }: {
   games: ReplayData[]; user: string; teams: string[]; data: SetData; dir: string;
-  workers?: number;                                    // default: processor cores minus 1, at least 1
+  workers?: number;                                    // default: see defaultWorkers
   price?: (job: PriceJob) => Promise<PricedGame>;      // default: in worker threads
   onProgress?: (done: number, total: number, id: string) => void;
 }): Promise<PriceRun> {
@@ -157,7 +163,7 @@ export async function priceAll({ games, user, teams, data, dir, workers, price, 
       onProgress?.(++done, games.length, replay.id);
     }
   }
-  const atOnce = Math.max(1, workers ?? availableParallelism() - 1);
+  const atOnce = Math.max(1, workers ?? defaultWorkers(availableParallelism(), freemem()));
   // Every game is finished with before the threads are shut down, also when one of the takers fails.
   const takers = await Promise.allSettled(Array.from({ length: Math.min(atOnce, games.length) }, takeGames));
   await threads?.close();
