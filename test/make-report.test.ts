@@ -24,16 +24,21 @@ const fakeNpm = (code = 0) => script(
   `exit /b ${code}`,
 );
 
-interface Given { node?: string; npm?: string; installed?: boolean }
+interface Given { node?: string; npm?: string; installed?: boolean; whole?: boolean }
 
 /** A folder whose name holds what a batch file can trip over, with a copy of make-report.cmd in it. */
-async function setUp(t: TestContext, { node, npm = fakeNpm(), installed = true }: Given) {
+async function setUp(t: TestContext, { node, npm = fakeNpm(), installed = true, whole = true }: Given) {
   const temp = await mkdtemp(join(tmpdir(), 'make-report-test-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const folder = join(temp, 'habit report (a & b) 100%!');
   const tools = join(temp, 'tools');
   const programFiles = join(temp, 'program files');
   for (const dir of [folder, tools, programFiles]) await mkdir(dir);
+  // Stands for the rest of the project, which a stand-in node never reads.
+  if (whole) {
+    await mkdir(join(folder, 'src'));
+    await writeFile(join(folder, 'src', 'start.ts'), '');
+  }
   if (installed) {
     await mkdir(join(folder, 'node_modules'));
     await writeFile(join(folder, 'node_modules', '.package-lock.json'), '{}');
@@ -63,6 +68,15 @@ async function setUp(t: TestContext, { node, npm = fakeNpm(), installed = true }
 }
 
 describe('make-report.cmd', { skip: process.platform !== 'win32' && 'Windows only' }, () => {
+  test('says to extract the whole folder when it is run on its own', async t => {
+    const { run } = await setUp(t, { node: fakeNode('24.2.0'), installed: false, whole: false });
+    const { status, output, waited } = run();
+    assert.equal(status, 1, output);
+    assert.match(output, /extract the whole folder/);
+    assert.doesNotMatch(output, /NPM|RAN|OPENED|internet/);
+    assert.ok(waited, output);
+  });
+
   test('asks for Node.js when there is none', async t => {
     const { status, output, waited } = (await setUp(t, {})).run();
     assert.equal(status, 1, output);
@@ -137,7 +151,6 @@ describe('make-report.cmd', { skip: process.platform !== 'win32' && 'Windows onl
     // The real node.exe, because a stand-in cannot be one. It runs a made-up start.ts.
     await mkdir(join(programFiles, 'nodejs'));
     await copyFile(process.execPath, join(programFiles, 'nodejs', 'node.exe'));
-    await mkdir(join(folder, 'src'));
     await writeFile(join(folder, 'src', 'start.ts'), 'console.log(`STARTED in ${process.cwd()}`);\n');
     const { status, output } = run();
     assert.equal(status, 0, output);

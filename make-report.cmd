@@ -4,6 +4,8 @@ setlocal DisableDelayedExpansion
 title Showdown habit report
 cd /d "%~dp0"
 if errorlevel 1 goto nofolder
+rem Opened from inside a ZIP, or copied out, this file is on its own.
+if not exist "src\start.ts" goto incomplete
 
 where node >nul 2>nul
 if not errorlevel 1 goto checkversion
@@ -42,6 +44,9 @@ exit /b 0
 
 :nofolder
 echo The folder this file is in could not be opened. Copy the folder to your computer and try again.
+goto failed
+:incomplete
+echo The rest of the program is missing. If you downloaded a ZIP, extract the whole folder and open this file from there.
 goto failed
 :nonode
 echo Node.js is needed to make the report. Install version 24.2 or newer from https://nodejs.org and open this file again.
