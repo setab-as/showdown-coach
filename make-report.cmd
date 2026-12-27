@@ -58,7 +58,7 @@ goto failed
 echo Installing did not work. Check your internet connection and open this file again.
 goto failed
 :noreport
-echo The report was not made. Anything that went wrong is shown above.
+echo The report was not made. If something went wrong, it is shown above.
 goto failed
 :noopen
 echo The report is made. Open report\index.html in your browser.

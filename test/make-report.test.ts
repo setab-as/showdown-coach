@@ -140,7 +140,7 @@ describe('make-report.cmd', { skip: process.platform !== 'win32' && 'Windows onl
     for (const code of [1, -1]) {
       const { status, output, waited } = (await setUp(t, { node: fakeNode('24.2.0', code) })).run();
       assert.equal(status, 1, output);
-      assert.match(output, /The report was not made/);
+      assert.match(output, /The report was not made\. If something went wrong, it is shown above\./);
       assert.doesNotMatch(output, /OPENED/);
       assert.ok(waited, output);
     }
