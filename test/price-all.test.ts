@@ -9,6 +9,7 @@ import type { Worker } from 'node:worker_threads';
 import type { ReplayData } from '@fulllifegames/replay-core';
 import { defaultWorkers, startThreads } from '../src/engine/threads.ts';
 import { priceAll, pricedWithTag, setDataTag, type PriceJob } from '../src/price-all.ts';
+import { readGame } from '../src/read-game.ts';
 import type { SetData } from '../src/set-data.ts';
 import type { HabitTurn, PricedGame } from '../src/types.ts';
 
@@ -268,6 +269,17 @@ describe('worker threads', () => {
     assert.deepEqual(second!.notRebuilt, first!.notRebuilt);
   });
 
+  test('two jobs run in two threads at once', async t => {
+    const threads = startThreads(data, fake);
+    t.after(() => threads.close());
+    // Both are asked for before either can reply.
+    const [first, second] = await Promise.all(['1', '2'].map(name => {
+      const game = readGame(named(name), 'p1', teamText);
+      return threads.price({ replay: named(name), game, habits: [], teamText, data, pricedWith: 'test' });
+    }));
+    assert.notDeepEqual(first!.notRebuilt, second!.notRebuilt);   // the stand-in puts its thread here
+  });
+
   test('a worker that dies fails one game', async t => {
     const run = await runFake(t, ['1', 'exit', '2', 'crash', '3']);
     assert.deepEqual(ids(run.priced), ['gen9ou-1', 'gen9ou-2', 'gen9ou-3']);
@@ -275,6 +287,28 @@ describe('worker threads', () => {
       { id: 'gen9ou-exit', reason: 'the pricing worker stopped (exit code 1)' },
       { id: 'gen9ou-crash', reason: 'the pricing worker stopped (the thread crashed)' },
     ]);
+  });
+
+  test('no thread starts when every game is saved', async t => {
+    const dir = await tempDir(t);
+    await priceAll({ ...options(dir), price: fakePrice().price });
+    const threads = watchThreads(t);
+    const run = await priceAll(options(dir));
+    await tick();   // a new thread is announced a moment after it starts
+    assert.equal(run.priced.length, 3);
+    assert.equal(threads.started, 0);
+  });
+
+  test('threads are shut down when the progress report fails', async t => {
+    const threads = watchThreads(t);
+    // Set data the worker cannot use, so that pricing fails at once and no real pricing is done.
+    const unusable = { ...data, published: null as never };
+    const failing = priceAll({
+      ...options(await tempDir(t)), games: [shortGame], data: unusable,
+      onProgress: () => { throw new Error('the screen is gone'); },
+    });
+    await assert.rejects(failing, /the screen is gone/);
+    assert.deepEqual(threads, { started: 1, exited: 1 });
   });
 
   test('prices in a worker thread', async t => {
