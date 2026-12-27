@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setImmediate as tick, setTimeout as sleep } from 'node:timers/promises';
 import type { ReplayData } from '@fulllifegames/replay-core';
-import { priceAll, pricedWithTag, type PriceJob } from '../src/price-all.ts';
+import { priceAll, pricedWithTag, startThreads, type PriceJob } from '../src/price-all.ts';
 import type { SetData } from '../src/set-data.ts';
 import type { HabitTurn, PricedGame } from '../src/types.ts';
 
@@ -18,6 +18,8 @@ const data: SetData = { usage: null, topTera: new Map(), published: [], notices:
 /** The short saved game under another id. */
 const replay = (n: number): ReplayData => ({ ...shortGame, id: `gen9ou-${n}` });
 const three = [replay(1), replay(2), replay(3)];
+/** The first two turns, with one habit turn: real pricing of the whole game takes minutes. */
+const opening: ReplayData = { ...shortGame, log: shortGame.log.slice(0, shortGame.log.indexOf('|turn|3\n')) };
 
 /** What pricing gives back, without any pricing. */
 const priced = ({ replay: { id }, game, pricedWith }: PriceJob): PricedGame => ({
@@ -49,9 +51,11 @@ const saved = async (dir: string, id: string) => JSON.parse(await readFile(join(
 describe('priceAll', { concurrency: true }, () => {
   test('results keep the order of the games', async t => {
     const finished: string[] = [];
+    const last = Promise.withResolvers<void>();
     const { price } = fakePrice(async ({ replay: { id } }) => {
-      if (id === 'gen9ou-1') await sleep(100);
+      if (id === 'gen9ou-1') await last.promise;
       finished.push(id);
+      if (id === 'gen9ou-3') last.resolve();
     });
     const run = await priceAll({ ...options(await tempDir(t)), price });
     assert.equal(finished.at(-1), 'gen9ou-1');
@@ -166,13 +170,30 @@ describe('priceAll', { concurrency: true }, () => {
   test('never runs more than the worker limit', async t => {
     let running = 0;
     let most = 0;
+    let pair = Promise.withResolvers<void>();
     const { price } = fakePrice(async () => {
       most = Math.max(most, ++running);
-      await tick();
+      // Each job waits for a second one, so that two do run at once, then leaves time for a third to show itself.
+      const mine = pair;
+      if (running === 2) {
+        pair = Promise.withResolvers<void>();
+        mine.resolve();
+      }
+      await mine.promise;
+      await sleep(20);
       running--;
     });
-    await priceAll({ ...options(await tempDir(t)), games: [1, 2, 3, 4, 5].map(replay), price });
+    await priceAll({ ...options(await tempDir(t)), games: [1, 2, 3, 4, 5, 6].map(replay), price });
     assert.equal(most, 2);
+  });
+
+  test('an error from the progress report is thrown, and no more games are started', async t => {
+    const { price, asked } = fakePrice(() => tick());
+    const failing = priceAll({
+      ...options(await tempDir(t)), price, onProgress: () => { throw new Error('the screen is gone'); },
+    });
+    await assert.rejects(failing, /the screen is gone/);
+    assert.equal(asked.length, 2);
   });
 
   test('progress is reported once per game, however it ended', async t => {
@@ -185,6 +206,48 @@ describe('priceAll', { concurrency: true }, () => {
     await priceAll({ ...options(dir), price, onProgress: (...args) => seen.push(args) });
     assert.deepEqual(seen.map(([done, total]) => [done, total]), [[1, 3], [2, 3], [3, 3]]);
     assert.deepEqual(seen.map(each => each[2]).sort(), ids(three));
+  });
+});
+
+// One after another, because the last test counts the threads left running.
+describe('worker threads', () => {
+  const fake = new URL('fixtures/fake-worker.ts', import.meta.url);
+  const named = (name: string): ReplayData => ({ ...shortGame, id: `gen9ou-${name}` });
+
+  /** Prices these games, one after another, in the stand-in worker. */
+  async function runFake(t: TestContext, names: string[]) {
+    const threads = startThreads({ ...data, notices: ['sent once'] }, fake);
+    t.after(() => threads.close());
+    return priceAll({
+      ...options(await tempDir(t)), games: names.map(named), workers: 1, price: threads.price,
+    });
+  }
+
+  test('a worker is reused and given the set data', async t => {
+    const run = await runFake(t, ['1', 'error', '2']);
+    assert.deepEqual(run.failed, [{ id: 'gen9ou-error', reason: 'the engine gave up' }]);
+    const [first, second] = run.priced;
+    assert.deepEqual(first!.turns, ['sent once']);
+    assert.deepEqual(second!.notRebuilt, first!.notRebuilt);
+  });
+
+  test('a worker that dies fails one game', async t => {
+    const run = await runFake(t, ['1', 'exit', '2', 'crash', '3']);
+    assert.deepEqual(ids(run.priced), ['gen9ou-1', 'gen9ou-2', 'gen9ou-3']);
+    assert.deepEqual(run.failed, [
+      { id: 'gen9ou-exit', reason: 'the pricing worker stopped (exit code 1)' },
+      { id: 'gen9ou-crash', reason: 'the pricing worker stopped (the thread crashed)' },
+    ]);
+  });
+
+  test('prices in a worker thread', async t => {
+    const run = await priceAll({ ...options(await tempDir(t)), games: [opening], workers: undefined });
+    assert.deepEqual(run.failed, []);
+    const [{ id, turns }] = run.priced as [PricedGame];
+    assert.equal(id, shortGame.id);
+    assert.ok(turns.some(({ cost }) => cost !== null));
+    const { workers } = process.report.getReport() as unknown as { workers: unknown[] };
+    assert.equal(workers.length, 0, 'a worker is still running');
   });
 });
 

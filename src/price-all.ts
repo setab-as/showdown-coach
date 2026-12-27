@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
+import { Worker } from 'node:worker_threads';
 import type { ReplayData } from '@fulllifegames/replay-core';
 import type { priceGame } from './engine/price-game.ts';
 import { sideOf } from './fetch.ts';
@@ -20,6 +22,58 @@ const PRICING_VERSION = 1;
 
 const ENGINE_VERSION: string = JSON.parse(readFileSync(
   new URL('../node_modules/@fulllifegames/eval-engine/package.json', import.meta.url), 'utf8')).version;
+
+const WORKER = new URL('./engine/worker.ts', import.meta.url);
+
+/** What a worker sends back for one job. */
+export type PriceReply = { priced: PricedGame } | { error: string };
+
+/**
+ * Prices games in worker threads. A thread is started when a job finds none waiting, so there are never more than
+ * the jobs running at once. Each is given the set data when it starts, because that is several megabytes.
+ */
+export function startThreads(data: SetData, script: URL = WORKER) {
+  const waiting: Worker[] = [];
+  const running = new Set<Worker>();
+  const jobs = new Map<Worker, { done: (priced: PricedGame) => void; failed: (error: Error) => void }>();
+
+  /** A worker that stops is forgotten, so that the next job starts another. */
+  function drop(worker: Worker, reason: string): void {
+    running.delete(worker);
+    if (waiting.includes(worker)) waiting.splice(waiting.indexOf(worker), 1);
+    jobs.get(worker)?.failed(new Error(`the pricing worker stopped (${reason})`));
+    jobs.delete(worker);
+  }
+
+  function start(): Worker {
+    const worker = new Worker(script, { workerData: { data } });
+    running.add(worker);
+    worker.on('message', (reply: PriceReply) => {
+      const job = jobs.get(worker);
+      jobs.delete(worker);
+      waiting.push(worker);
+      if ('priced' in reply) job?.done(reply.priced);
+      else job?.failed(new Error(reply.error));
+    });
+    // An error is followed by an exit, by which time the job has already been told why.
+    worker.on('error', error => drop(worker, error.message));
+    worker.on('exit', code => drop(worker, `exit code ${code}`));
+    return worker;
+  }
+
+  return {
+    price({ data: _, ...job }: PriceJob): Promise<PricedGame> {
+      return new Promise((done, failed) => {
+        const worker = waiting.pop() ?? start();
+        jobs.set(worker, { done, failed });
+        worker.postMessage(job);
+      });
+    },
+    async close(): Promise<void> {
+      await Promise.all([...running].map(worker => worker.terminate()));
+    },
+  };
+}
 
 /** What a saved price depends on. A save with another tag is priced again. */
 export function pricedWithTag(teamText: string | null, habits: HabitTurn[]): string {
@@ -54,13 +108,15 @@ async function loadSaved(path: string, id: string, pricedWith: string): Promise<
 }
 
 /** Prices the habits of many games, several at a time. Each is saved in `dir`, so a stopped run resumes. */
-export async function priceAll({ games, user, teams, data, dir, workers = 1, price, onProgress }: {
+export async function priceAll({ games, user, teams, data, dir, workers, price, onProgress }: {
   games: ReplayData[]; user: string; teams: string[]; data: SetData; dir: string;
-  workers?: number;
-  price: (job: PriceJob) => Promise<PricedGame>;
+  workers?: number;                                    // default: processor cores minus 1, at least 1
+  price?: (job: PriceJob) => Promise<PricedGame>;      // default: in worker threads
   onProgress?: (done: number, total: number, id: string) => void;
 }): Promise<PriceRun> {
   await mkdir(dir, { recursive: true });
+  const threads = price ? null : startThreads(data);
+  const priceNew = price ?? threads!.price;
 
   /** The saved prices where they still hold, else new ones. */
   async function priceOne(replay: ReplayData): Promise<PricedGame> {
@@ -79,7 +135,7 @@ export async function priceAll({ games, user, teams, data, dir, workers = 1, pri
       return { id, opponent, result, teamKnown, turns: saved.turns, notRebuilt: saved.notRebuilt, luck, pricedWith };
     }
 
-    const priced = await price({ replay, game, habits, teamText, data, pricedWith });
+    const priced = await priceNew({ replay, game, habits, teamText, data, pricedWith });
     // A price that cannot be saved is still good for this run.
     if (path) await saveJson(path, priced).catch(() => {});
     return priced;
@@ -101,7 +157,12 @@ export async function priceAll({ games, user, teams, data, dir, workers = 1, pri
       onProgress?.(++done, games.length, replay.id);
     }
   }
-  await Promise.all(Array.from({ length: Math.min(Math.max(1, workers), games.length) }, takeGames));
+  const atOnce = Math.max(1, workers ?? availableParallelism() - 1);
+  // Every game is finished with before the threads are shut down, also when one of the takers fails.
+  const takers = await Promise.allSettled(Array.from({ length: Math.min(atOnce, games.length) }, takeGames));
+  await threads?.close();
+  const broken = takers.find(taker => taker.status === 'rejected');
+  if (broken) throw broken.reason;
 
   return {
     priced: outcomes.flatMap(each => 'priced' in each ? [each.priced] : []),
