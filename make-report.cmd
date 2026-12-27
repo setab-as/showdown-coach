@@ -12,10 +12,19 @@ if not exist "%ProgramFiles%\nodejs\node.exe" goto nonode
 set "PATH=%ProgramFiles%\nodejs;%PATH%"
 
 :checkversion
+rem 24.2 is the first version that can tell whether a file was started directly, which src\start.ts relies on.
 set "MAJOR="
-for /f "tokens=1 delims=v." %%a in ('node --version 2^>nul') do set "MAJOR=%%a"
+set "MINOR="
+for /f "tokens=1,2 delims=v." %%a in ('node --version 2^>nul') do (
+  set "MAJOR=%%a"
+  set "MINOR=%%b"
+)
 if not defined MAJOR goto nonode
+if not defined MINOR goto nonode
+rem Anything left over after the digits means the version cannot be read.
+for /f "delims=0123456789" %%a in ("%MAJOR%%MINOR%") do goto nonode
 if %MAJOR% LSS 24 goto oldnode
+if %MAJOR% EQU 24 if %MINOR% LSS 2 goto oldnode
 
 rem npm writes this file when an install has finished, so a stopped one is done again.
 if exist "node_modules\.package-lock.json" goto report
@@ -35,10 +44,10 @@ exit /b 0
 echo The folder this file is in could not be opened. Copy the folder to your computer and try again.
 goto failed
 :nonode
-echo Node.js is needed to make the report. Install version 24 or newer from https://nodejs.org and open this file again.
+echo Node.js is needed to make the report. Install version 24.2 or newer from https://nodejs.org and open this file again.
 goto failed
 :oldnode
-echo Your Node.js is too old. Install version 24 or newer from https://nodejs.org and open this file again.
+echo Your Node.js is too old. Install version 24.2 or newer from https://nodejs.org and open this file again.
 goto failed
 :noinstall
 echo Installing did not work. Check your internet connection and open this file again.

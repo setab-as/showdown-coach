@@ -37,7 +37,7 @@ The habits it looks for:
 
 ## Install and run
 
-You need [Node.js](https://nodejs.org) 24 or newer.
+You need [Node.js](https://nodejs.org) 24.2 or newer.
 
 On Windows, double-click `make-report.cmd` in the project folder and type your Showdown username. The first time,
 it installs what it needs; when the report is ready, it opens in your browser. It reads your newest 30 games.

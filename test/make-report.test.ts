@@ -66,23 +66,41 @@ describe('make-report.cmd', { skip: process.platform !== 'win32' && 'Windows onl
   test('asks for Node.js when there is none', async t => {
     const { status, output, waited } = (await setUp(t, {})).run();
     assert.equal(status, 1, output);
-    assert.match(output, /Node\.js is needed.*version 24.*https:\/\/nodejs\.org/);
+    assert.match(output, /Node\.js is needed.*version 24\.2 .*https:\/\/nodejs\.org/);
     assert.doesNotMatch(output, /NPM|RAN|OPENED/);
     assert.ok(waited, output);
   });
 
   test('asks for a newer Node.js when it is too old', async t => {
-    for (const version of ['22.12.0', '8.0.0']) {
+    for (const version of ['24.1.0', '24.0.2', '22.12.0', '8.0.0']) {
       const { status, output, waited } = (await setUp(t, { node: fakeNode(version) })).run();
       assert.equal(status, 1, output);
-      assert.match(output, /too old.*version 24.*https:\/\/nodejs\.org/);
+      assert.match(output, /too old.*version 24\.2 .*https:\/\/nodejs\.org/);
+      assert.doesNotMatch(output, /RAN|OPENED/);
+      assert.ok(waited, output);
+    }
+  });
+
+  test('accepts Node.js 24.2 and newer', async t => {
+    for (const version of ['24.2.0', '24.10.0', '25.0.0']) {
+      const { status, output } = (await setUp(t, { node: fakeNode(version) })).run();
+      assert.equal(status, 0, `${version}: ${output}`);
+      assert.match(output, /OPENED/);
+    }
+  });
+
+  test('does not use a Node.js whose version it cannot read', async t => {
+    for (const version of ['', 'next', '24', '24.x.0']) {
+      const { status, output, waited } = (await setUp(t, { node: fakeNode(version) })).run();
+      assert.equal(status, 1, `${version}: ${output}`);
+      assert.match(output, /version 24\.2 /);
       assert.doesNotMatch(output, /RAN|OPENED/);
       assert.ok(waited, output);
     }
   });
 
   test('installs what is needed the first time only, then opens the report', async t => {
-    const { run } = await setUp(t, { node: fakeNode('24.1.0'), installed: false });
+    const { run } = await setUp(t, { node: fakeNode('24.2.0'), installed: false });
     const first = run();
     assert.equal(first.status, 0, first.output);
     assert.match(first.output, /only happens once[\s\S]*NPM ci[\s\S]*RAN src\\start\.ts[\s\S]*OPENED/);
@@ -94,7 +112,7 @@ describe('make-report.cmd', { skip: process.platform !== 'win32' && 'Windows onl
   });
 
   test('says that installing failed, and tries again the next time', async t => {
-    const { folder, run } = await setUp(t, { node: fakeNode('24.1.0'), npm: fakeNpm(1), installed: false });
+    const { folder, run } = await setUp(t, { node: fakeNode('24.2.0'), npm: fakeNpm(1), installed: false });
     await mkdir(join(folder, 'node_modules'));   // what a stopped install can leave
     const { status, output, waited } = run();
     assert.equal(status, 1, output);
@@ -106,7 +124,7 @@ describe('make-report.cmd', { skip: process.platform !== 'win32' && 'Windows onl
 
   test('keeps the window open when the report fails', async t => {
     for (const code of [1, -1]) {
-      const { status, output, waited } = (await setUp(t, { node: fakeNode('24.1.0', code) })).run();
+      const { status, output, waited } = (await setUp(t, { node: fakeNode('24.2.0', code) })).run();
       assert.equal(status, 1, output);
       assert.match(output, /The report was not made/);
       assert.doesNotMatch(output, /OPENED/);
