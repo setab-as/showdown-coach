@@ -91,7 +91,7 @@ ul { padding-left: 1.2rem; }
 const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
 /** For any value that is not one of our own constants, in text or in an attribute. */
-const escape = (value: string) => value.replace(/[&<>"']/g, character => ENTITIES[character]!);
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => ENTITIES[character]!);
 
 const counted = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
@@ -107,11 +107,11 @@ function turnName({ gameId, gameNumber, turn }: Example, publicMode: boolean): s
 
 function exampleItem(example: Example, showNames: boolean, publicMode: boolean): string {
   const opponent = showNames && !publicMode
-    ? ` <span class="opponent">(playing ${escape(example.opponent)})</span>` : '';
-  const suggestion = example.suggestion === null ? '' : `\n<p class="try">Try: ${escape(example.suggestion)}</p>`;
+    ? ` <span class="opponent">(playing ${escapeHtml(example.opponent)})</span>` : '';
+  const suggestion = example.suggestion === null ? '' : `\n<p class="try">Try: ${escapeHtml(example.suggestion)}</p>`;
   return `<li>
-<p>${turnName(example, publicMode)}: ${escape(example.pokemon)} against ${escape(example.versus)}${opponent}</p>
-<p>You: ${escape(example.played)}</p>${suggestion}
+<p>${turnName(example, publicMode)}: ${escapeHtml(example.pokemon)} against ${escapeHtml(example.versus)}${opponent}</p>
+<p>You: ${escapeHtml(example.played)}</p>${suggestion}
 </li>`;
 }
 
@@ -119,7 +119,7 @@ function habitItem(habit: HabitStats, totalGames: number, showNames: boolean, pu
   const { title, explanation } = HABITS[habit.id];
   const knockedOut = habit.knockedOut ? ` Knocked out that turn ${counted(habit.knockedOut, 'time')}.` : '';
   const mostly = habit.mostly
-    ? `Mostly ${escape(habit.mostly.pokemon)} (${counted(habit.mostly.count, 'time')}). ` : '';
+    ? `Mostly ${escapeHtml(habit.mostly.pokemon)} (${counted(habit.mostly.count, 'time')}). ` : '';
   // A rate is written with a decimal, such as "1.0 times", so it always takes the plural.
   const rates = `${rate(habit.perWin)} times per win, ${rate(habit.perLoss)} per loss.`;
   return `<li>
@@ -146,7 +146,7 @@ function failedGames(failed: PriceRun['failed'], publicMode: boolean): string {
   if (publicMode) return `<p>${counted(failed.length, 'game')} could not be read.</p>`;
   return `<h2>Games that could not be read</h2>
 <ul>
-${failed.map(({ id, reason }) => `<li>${escape(id)}: ${escape(reason)}</li>`).join('\n')}
+${failed.map(({ id, reason }) => `<li>${escapeHtml(id)}: ${escapeHtml(reason)}</li>`).join('\n')}
 </ul>`;
 }
 
@@ -157,7 +157,7 @@ export function renderReport(report: HabitReport, { user, showNames, publicMode,
   notices: string[]; failed: PriceRun['failed'];
 }): string {
   const { habits, games, notRebuilt } = report;
-  const heading = publicMode ? 'Habits to work on' : `Habits to work on, ${escape(user)}`;
+  const heading = publicMode ? 'Habits to work on' : `Habits to work on, ${escapeHtml(user)}`;
   const summary = [
     'Gen 9 OU',
     counted(games.total, 'game'),
@@ -169,7 +169,7 @@ export function renderReport(report: HabitReport, { user, showNames, publicMode,
   const others = habits.slice(SHOWN_IN_FULL).map(habit =>
     `${HABITS[habit.id].title} (${counted(habit.count, 'time')} in ${counted(habit.games, 'game')})`);
 
-  const gaps = [...notices.map(escape)];
+  const gaps = [...notices.map(escapeHtml)];
   if (teamUnknown > 0) {
     gaps.push(`${counted(teamUnknown, 'game was', 'games were')} read without your team, `
       + 'so some habits could not be checked there.');
