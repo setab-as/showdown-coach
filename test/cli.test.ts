@@ -32,6 +32,12 @@ describe('the command line', () => {
     }
   });
 
+  test('a username without a letter or digit is turned down', () => {
+    for (const name of ['???', '-', ' _ ']) {
+      assert.throws(() => parseCli(['--user', name]), /^Error: A Showdown username needs at least one letter or number\.$/, name);
+    }
+  });
+
   test('the number of games must be a whole number of 1 or more', () => {
     for (const games of [['0'], ['-5'], ['abc'], ['1.5'], ['']]) {
       assert.throws(() => parseCli(['--user', 'someone', '--games', ...games]), /--games/, games[0]);
@@ -205,6 +211,13 @@ describe('the command', () => {
       'Give your Showdown username with --user.',
       'Usage: node src/cli.ts --user <name> [--games <number>] [--show-names] [--public]',
     ]);
+  });
+
+  test('answers a username nobody can have with one sentence', async t => {
+    const { code, errors, out } = await command(['--user', '???'], await project(t, []));
+    assert.equal(code, 1);
+    assert.deepEqual(errors, ['A Showdown username needs at least one letter or number.']);
+    assert.deepEqual(out, []);
   });
 
   test('prints one line for an error nothing expected', async t => {

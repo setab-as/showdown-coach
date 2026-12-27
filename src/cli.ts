@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { toId } from '@fulllifegames/replay-core';
 import { findGames, type FetchJson } from './fetch.ts';
 import { saveText } from './files.ts';
 import { priceAll, type PriceJob } from './price-all.ts';
@@ -24,6 +25,9 @@ const OPTIONS = {
   public: { type: 'boolean' },
 } as const;
 
+/** What is wrong is the name, not how the command was typed, so the usage line would not help. */
+class UsernameError extends Error {}
+
 /** The command line's options. Throws an Error with a sentence for the person who typed them. */
 export function parseCli(argv: string[]): CliOptions {
   // Not strict, so that what is wrong can be said in our own words. The tokens are checked here instead.
@@ -41,6 +45,7 @@ export function parseCli(argv: string[]): CliOptions {
 
   const user = (values.user as string | undefined)?.trim();
   if (!user) throw new Error('Give your Showdown username with --user.');
+  if (!toId(user)) throw new UsernameError('A Showdown username needs at least one letter or number.');
   const games = (values.games as string | undefined) ?? String(DEFAULT_GAMES);
   if (!/^\d+$/.test(games) || Number(games) < 1) throw new Error('--games must be a whole number of 1 or more.');
   return { user, games: Number(games), showNames: values['show-names'] === true, publicMode: values.public === true };
@@ -99,7 +104,7 @@ export async function main(argv: string[], { root, fetchJson, log, logError }: {
     options = parseCli(argv);
   } catch (error) {
     logError((error as Error).message);
-    logError(USAGE);
+    if (!(error instanceof UsernameError)) logError(USAGE);
     return 1;
   }
   try {

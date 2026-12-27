@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { main } from '../src/cli.ts';
 import { start } from '../src/start.ts';
 
 async function project(t: TestContext): Promise<string> {
@@ -76,6 +77,25 @@ describe('starting without the command line', () => {
       assert.deepEqual(questions, [PLAIN], damaged);
       assert.equal(code, 1);
     }
+  });
+
+  test('says only what is wrong with a username nobody can have', async t => {
+    const root = await project(t);
+    const errors: string[] = [];
+    const code = await start({
+      root,
+      ask: async () => '???',
+      log: () => {},
+      report: user => main([`--user=${user}`], {
+        root,
+        fetchJson: async () => { throw new Error('nothing should be downloaded'); },
+        log: () => {},
+        logError: line => errors.push(line),
+      }),
+    });
+    assert.equal(code, 1);
+    // Nothing about the command line, which this person never typed.
+    assert.deepEqual(errors, ['A Showdown username needs at least one letter or number.']);
   });
 
   test('stops quietly when input ends', async t => {
