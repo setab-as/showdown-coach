@@ -47,7 +47,7 @@ test('a Tera type comes from the log, then usage, then the published set', () =>
 });
 
 test('a pasted set with no Tera type is not given a guess', async () => {
-  const { p1Team } = await build('p1', pasted.replace('Tera Type: Steel\n', ''), { topTera: new Map([['latios', 'Fairy']]) });
+  const { p1Team } = await build('p1', pasted.replace(/Tera Type: Steel\r?\n/, ''), { topTera: new Map([['latios', 'Fairy']]) });
   assert.ok(!setOf(p1Team, 'Latios').teraType);
 });
 
