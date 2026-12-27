@@ -1,0 +1,204 @@
+import { describe, test, type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setImmediate as tick, setTimeout as sleep } from 'node:timers/promises';
+import type { ReplayData } from '@fulllifegames/replay-core';
+import { priceAll, pricedWithTag, type PriceJob } from '../src/price-all.ts';
+import type { SetData } from '../src/set-data.ts';
+import type { HabitTurn, PricedGame } from '../src/types.ts';
+
+const fixture = (name: string) => readFileSync(new URL(`fixtures/${name}`, import.meta.url), 'utf8');
+const shortGame = JSON.parse(fixture('short-game.json')) as ReplayData;
+const teamText = fixture('short-game-team.txt');
+const data: SetData = { usage: null, topTera: new Map(), published: [], notices: [] };
+
+/** The short saved game under another id. */
+const replay = (n: number): ReplayData => ({ ...shortGame, id: `gen9ou-${n}` });
+const three = [replay(1), replay(2), replay(3)];
+
+/** What pricing gives back, without any pricing. */
+const priced = ({ replay: { id }, game, pricedWith }: PriceJob): PricedGame => ({
+  id, opponent: game.opponent, result: game.result, teamKnown: game.teamKnown, turns: [], notRebuilt: [],
+  luck: game.luck, pricedWith,
+});
+
+/** A stand-in for pricing that records which games it was asked for. */
+function fakePrice(before: (job: PriceJob) => unknown = () => {}) {
+  const asked: string[] = [];
+  const price = async (job: PriceJob) => {
+    asked.push(job.replay.id);
+    await before(job);
+    return priced(job);
+  };
+  return { price, asked };
+}
+
+async function tempDir(t: TestContext): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'price-all-test-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+const options = (dir: string) => ({ games: three, user: 'PlayerOne', teams: [teamText], data, dir, workers: 2 });
+const ids = (games: { id: string }[]) => games.map(each => each.id);
+const saved = async (dir: string, id: string) => JSON.parse(await readFile(join(dir, `${id}.json`), 'utf8'));
+
+describe('priceAll', { concurrency: true }, () => {
+  test('results keep the order of the games', async t => {
+    const finished: string[] = [];
+    const { price } = fakePrice(async ({ replay: { id } }) => {
+      if (id === 'gen9ou-1') await sleep(100);
+      finished.push(id);
+    });
+    const run = await priceAll({ ...options(await tempDir(t)), price });
+    assert.equal(finished.at(-1), 'gen9ou-1');
+    assert.deepEqual(ids(run.priced), ids(three));
+    assert.deepEqual(run.failed, []);
+  });
+
+  test('each price is asked for with the facts of the game', async t => {
+    let job: PriceJob | undefined;
+    const { price } = fakePrice(each => { job = each; });
+    await priceAll({ ...options(await tempDir(t)), games: [shortGame], price });
+    assert.deepEqual([job!.replay, job!.teamText, job!.data], [shortGame, teamText, data]);
+    assert.equal(job!.game.opponent, 'PlayerTwo');
+    assert.ok(job!.habits.length > 0);
+    assert.equal(job!.pricedWith, pricedWithTag(teamText, job!.habits));
+  });
+
+  test('saved games are not priced again', async t => {
+    const dir = await tempDir(t);
+    const first = await priceAll({ ...options(dir), price: fakePrice().price });
+    const second = fakePrice();
+    assert.deepEqual(await priceAll({ ...options(dir), price: second.price }), first);
+    assert.deepEqual(second.asked, []);
+    assert.deepEqual((await readdir(dir)).sort(), ['gen9ou-1.json', 'gen9ou-2.json', 'gen9ou-3.json']);
+  });
+
+  test('a changed team or rule prices the game again', async t => {
+    const dir = await tempDir(t);
+    await priceAll({ ...options(dir), price: fakePrice().price });
+    const second = fakePrice();
+    const edited = teamText.replace('- Draco Meteor', '- Dragon Pulse');
+    assert.notEqual(edited, teamText);
+    await priceAll({ ...options(dir), teams: [edited], price: second.price });
+    assert.deepEqual(second.asked.sort(), ids(three));
+  });
+
+  test('a half-written save is priced again', async t => {
+    const dir = await tempDir(t);
+    await writeFile(join(dir, 'gen9ou-1.json'), '{"id":');
+    const { price, asked } = fakePrice();
+    const run = await priceAll({ ...options(dir), games: [replay(1)], price });
+    assert.deepEqual([asked, ids(run.priced), run.failed], [['gen9ou-1'], ['gen9ou-1'], []]);
+    assert.equal((await saved(dir, 'gen9ou-1')).id, 'gen9ou-1');
+  });
+
+  test('a save that is not this game priced this way is priced again', async t => {
+    const dir = await tempDir(t);
+    await priceAll({ ...options(dir), price: fakePrice().price });
+    const good = await saved(dir, 'gen9ou-1');
+    await writeFile(join(dir, 'gen9ou-1.json'), JSON.stringify({ ...good, id: 'gen9ou-9' }));
+    await writeFile(join(dir, 'gen9ou-2.json'), JSON.stringify({ ...good, id: 'gen9ou-2', pricedWith: 'old' }));
+    await writeFile(join(dir, 'gen9ou-3.json'), JSON.stringify({ ...good, id: 'gen9ou-3', turns: [null] }));
+    const { price, asked } = fakePrice();
+    await priceAll({ ...options(dir), price });
+    assert.deepEqual(asked.sort(), ids(three));
+  });
+
+  test('saved games take their facts from the log', async t => {
+    const dir = await tempDir(t);
+    const [first] = (await priceAll({ ...options(dir), games: [replay(1)], price: fakePrice().price })).priced;
+    const turns = [{ habit: 'stayed-in', turn: 2, cost: 5, costExpected: null }];
+    const stale = { against: { crits: 99, misses: 99, lostTurns: 99 }, inFavour: first!.luck.inFavour };
+    await writeFile(join(dir, 'gen9ou-1.json'), JSON.stringify(
+      { ...first, opponent: 'Old', result: 'tie', teamKnown: false, luck: stale, turns, notRebuilt: [4] }));
+    const { price, asked } = fakePrice();
+    const run = await priceAll({ ...options(dir), games: [replay(1)], price });
+    assert.deepEqual(asked, []);
+    assert.deepEqual(run.priced, [{ ...first, turns, notRebuilt: [4] }]);
+  });
+
+  test('one bad game does not stop the rest', async t => {
+    const dir = await tempDir(t);
+    const { price } = fakePrice(({ replay: { id } }) => {
+      if (id === 'gen9ou-2') throw new Error('the engine gave up');
+    });
+    const run = await priceAll({ ...options(dir), price });
+    assert.deepEqual(ids(run.priced), ['gen9ou-1', 'gen9ou-3']);
+    assert.deepEqual(run.failed, [{ id: 'gen9ou-2', reason: 'the engine gave up' }]);
+    assert.deepEqual((await readdir(dir)).sort(), ['gen9ou-1.json', 'gen9ou-3.json']);
+  });
+
+  test('games that are not the player’s or cannot be read fail in order', async t => {
+    const games = [
+      { ...replay(1), players: ['Someone', 'Else'] },
+      replay(2),
+      { ...replay(3), log: '|turn|1' },
+    ];
+    const { price, asked } = fakePrice();
+    const run = await priceAll({ ...options(await tempDir(t)), games, price });
+    assert.deepEqual([asked, ids(run.priced)], [['gen9ou-2'], ['gen9ou-2']]);
+    assert.deepEqual(ids(run.failed), ['gen9ou-1', 'gen9ou-3']);
+    assert.equal(run.failed[0]!.reason, 'PlayerOne did not play this game');
+    assert.match(run.failed[1]!.reason, /^the replay could not be read/);
+  });
+
+  test('an id that is not a safe file name is priced but not saved', async t => {
+    const dir = await tempDir(t);
+    const games = [{ ...shortGame, id: '../escape' }];
+    const run = await priceAll({ ...options(join(dir, 'prices')), games, price: fakePrice().price });
+    assert.deepEqual(ids(run.priced), ['../escape']);
+    assert.deepEqual(await readdir(dir), ['prices']);
+    assert.deepEqual(await readdir(join(dir, 'prices')), []);
+  });
+
+  test('a price that cannot be saved is still returned', async t => {
+    const dir = await tempDir(t);
+    await mkdir(join(dir, 'gen9ou-1.json'));
+    const run = await priceAll({ ...options(dir), games: [replay(1)], price: fakePrice().price });
+    assert.deepEqual([ids(run.priced), run.failed], [['gen9ou-1'], []]);
+  });
+
+  test('never runs more than the worker limit', async t => {
+    let running = 0;
+    let most = 0;
+    const { price } = fakePrice(async () => {
+      most = Math.max(most, ++running);
+      await tick();
+      running--;
+    });
+    await priceAll({ ...options(await tempDir(t)), games: [1, 2, 3, 4, 5].map(replay), price });
+    assert.equal(most, 2);
+  });
+
+  test('progress is reported once per game, however it ended', async t => {
+    const dir = await tempDir(t);
+    await priceAll({ ...options(dir), games: [replay(1)], price: fakePrice().price });
+    const seen: [number, number, string][] = [];
+    const { price } = fakePrice(({ replay: { id } }) => {
+      if (id === 'gen9ou-2') throw new Error('no');
+    });
+    await priceAll({ ...options(dir), price, onProgress: (...args) => seen.push(args) });
+    assert.deepEqual(seen.map(([done, total]) => [done, total]), [[1, 3], [2, 3], [3, 3]]);
+    assert.deepEqual(seen.map(each => each[2]).sort(), ids(three));
+  });
+});
+
+describe('pricedWithTag', () => {
+  const habit: HabitTurn = {
+    habit: 'stayed-in', turn: 2, pokemon: 'Latios', versus: 'Kyurem', knockedOut: false, fix: { kind: 'switch' },
+  };
+
+  test('changes with the team and with the habits', () => {
+    const tag = pricedWithTag('team', [habit]);
+    assert.equal(tag, pricedWithTag('team', [{ ...habit }]));
+    assert.match(tag, /^engine 1\.2\.3, pricing 1, [0-9a-f]{12}$/);
+    for (const other of [pricedWithTag(null, [habit]), pricedWithTag('team', [{ ...habit, turn: 3 }])]) {
+      assert.notEqual(other, tag);
+    }
+  });
+});
