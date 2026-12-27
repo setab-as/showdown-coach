@@ -646,3 +646,41 @@ export function run(options: CliOptions, given: {
 - [ ] **Step 5: Update `README.md`:** what it does, how to install and run it, where to put teams, the limits, credit to PS Dashboard's engine by FullLifeGames with a link and what this project adds, and this line: `This is an unofficial fan project. It is not affiliated with Nintendo, The Pokémon Company, Smogon or Pokémon Showdown.`
 - [ ] **Step 6: Make `docs/sample-report.html`** with `--public`. Show it to the user, and commit it only after they say yes, since it is built from their games.
 - [ ] **Step 7: Commit** as `Add the report command and README`.
+
+---
+
+### Task 11: The double-click file
+
+**Files:**
+- Create: `make-report.cmd`, `src/start.ts`, `.gitattributes`
+- Modify: `README.md`
+- Test: `test/start.test.ts`
+
+**Interfaces:**
+- Consumes: `run` and the real `fetchJson` from `src/cli.ts`.
+- Produces, in `src/start.ts`:
+
+```ts
+export function start(given: {
+  root: string;
+  ask: (question: string) => Promise<string>;
+  log: (line: string) => void;
+  report: (user: string) => Promise<number>;   // runs the report with the default options, gives the exit code
+}): Promise<number>;
+```
+
+- [ ] **Step 1: Write the failing tests** in a temporary folder:
+
+| Test | Assertion |
+|---|---|
+| `asks for the username and runs the report` | the answer, trimmed, reaches `report`; its code is returned |
+| `the last username is offered` | after a run with code 0, the next question contains the name, and an empty answer uses it |
+| `a failed run is not remembered` | `report` gives 1: the next question offers nothing |
+| `an empty answer without a last username asks again` | `report` is not called until a name is given |
+| `a damaged last-user file is ignored` | no error, nothing offered |
+
+- [ ] **Step 2: Implement `src/start.ts`.** The last username is kept in `data/last-user.json`. Started directly, it asks through `node:readline/promises`.
+- [ ] **Step 3: Write `make-report.cmd`** for Windows, with CRLF line endings kept by `.gitattributes`. It works from its own folder, whatever the path holds. In order: find Node.js (also in `%ProgramFiles%\nodejs`, for a computer that has not been restarted since installing it), check that it is 24 or newer, run `npm ci` when `node_modules` is missing and say so, run `src/start.ts`, and open `report\index.html` only on code 0. On any failure it says what is wrong in one plain sentence and waits for a key. The username never passes through the batch file.
+- [ ] **Step 4: Update `README.md`:** on Windows, double-click `make-report.cmd`; the commands stay for everyone else.
+- [ ] **Step 5: Run `npm test` and `npm run check`**, and run `make-report.cmd` once in each failing case that can be set up safely. Expected: all pass, and each message is right.
+- [ ] **Step 6: Commit** in small pieces.

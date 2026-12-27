@@ -79,6 +79,9 @@ the trial it borrows from option 3: rules do the finding, and option 1's engine 
 npm run report -- --user <name> --games 30
 ```
 
+On Windows, double-clicking `make-report.cmd` does the same: it asks for the username, offers the last one used, and
+opens the finished report.
+
 It shows progress per game, then writes one HTML file to open in a browser:
 
 ```
