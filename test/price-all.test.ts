@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setImmediate as tick, setTimeout as sleep } from 'node:timers/promises';
 import type { ReplayData } from '@fulllifegames/replay-core';
-import { defaultWorkers, priceAll, pricedWithTag, setDataTag, startThreads, type PriceJob } from '../src/price-all.ts';
+import { defaultWorkers, startThreads } from '../src/engine/threads.ts';
+import { priceAll, pricedWithTag, setDataTag, type PriceJob } from '../src/price-all.ts';
 import type { SetData } from '../src/set-data.ts';
 import type { HabitTurn, PricedGame } from '../src/types.ts';
 
