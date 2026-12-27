@@ -246,3 +246,25 @@ test('a saved unfinished game does not fill in when Showdown is down', async t =
   const found = await run(dir, fakeSite({ replays: [], down: () => true }).fetchJson);
   assert.deepEqual(found.games, []);
 });
+
+test('search results that are not replays are passed over', async t => {
+  const site = fakeSite({ replays: [replay(1)] });
+  const fetchJson: FetchJson = async url => url.includes('search.json')
+    ? [null, 7, 'x', {}, { id: 5 }, { id: 'gen9ou-1', uploadtime: 1001 }]
+    : site.fetchJson(url);
+  const found = await run(await tempDir(t), fetchJson);
+  assert.deepEqual(ids(found.games), ['gen9ou-1']);
+  assert.equal(found.notice, null);
+});
+
+test('a replay with a player who is not a name is skipped', async t => {
+  const dir = await tempDir(t);
+  const broken = { ...replay(2), players: [null, 'x'] } as unknown as ReplayData;
+  await save(dir, broken);
+  const found = await run(dir, fakeSite({ replays: [broken, replay(1)] }).fetchJson);
+  assert.deepEqual(ids(found.games), ['gen9ou-1']);
+  assert.equal(found.notice, 'Skipped 1 replay that could not be downloaded.');
+  // Also when it is only looked for among the saved games.
+  const offline = await run(dir, fakeSite({ replays: [], down: () => true }).fetchJson);
+  assert.deepEqual(ids(offline.games), ['gen9ou-1']);
+});

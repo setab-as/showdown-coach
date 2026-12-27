@@ -31,7 +31,12 @@ function isUsable(replay: ReplayData, user: string): boolean {
 function isReplay(data: unknown): data is ReplayData {
   const replay = data as Partial<ReplayData> | null | undefined;
   return typeof replay?.id === 'string' && typeof replay.log === 'string'
-    && typeof replay.uploadtime === 'number' && Array.isArray(replay.players);
+    && typeof replay.uploadtime === 'number' && Array.isArray(replay.players)
+    && replay.players.every(player => typeof player === 'string');
+}
+
+function isSearchResult(data: unknown): data is SearchResult {
+  return typeof (data as Partial<SearchResult> | null | undefined)?.id === 'string';
 }
 
 /** The replay in this file, or null when there is none to read. */
@@ -86,7 +91,7 @@ export async function findGames(options: {
       offline = true;
       break;
     }
-    const results = page as SearchResult[];
+    const results = page.filter(isSearchResult);
     const fresh = results.filter(result => !seen.has(result.id));
     for (const { id } of fresh) {
       if (games.length === count) break;
@@ -109,7 +114,7 @@ export async function findGames(options: {
       }
       if (replay && isUsable(replay, user)) games.push(replay);
     }
-    if (results.length < PAGE_SIZE || fresh.length === 0) break;
+    if (page.length < PAGE_SIZE || fresh.length === 0) break;
     url = `${searchUrl}&before=${results.at(-1)!.uploadtime}`;
   }
 
