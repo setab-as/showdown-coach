@@ -11,7 +11,7 @@ const SITE = 'https://replay.pokemonshowdown.com';
 /** A made-up replay. A higher `n` is a newer game. */
 const replay = (n: number, turns = 5, players = ['Some One', 'Rival']): ReplayData => ({
   id: `gen9ou-${n}`, format: '[Gen 9] OU', formatid: 'gen9ou', players, uploadtime: 1000 + n, views: 0,
-  log: [...Array.from({ length: turns }, (_, i) => `|turn|${i + 1}`), '|win|Rival'].join('\n'),
+  log: ['|tier|[Gen 9] OU', ...Array.from({ length: turns }, (_, i) => `|turn|${i + 1}`), '|win|Rival'].join('\n'),
 });
 /** The same game while it is still being played: no result line yet. */
 const unfinished = (n: number): ReplayData => ({ ...replay(n), log: replay(n).log.replace('\n|win|Rival', '') });

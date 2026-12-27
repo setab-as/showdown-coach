@@ -20,7 +20,7 @@ export function sideOf(replay: Pick<ReplayData, 'players'>, user: string): Side 
 
 /** A replay can be saved while the game is still being played. Only a finished one has a result line. */
 function isFinished(replay: ReplayData): boolean {
-  return /^\|(win\||tie)/m.test(replay.log);
+  return /^\|(win\||tie(\||\r?$))/m.test(replay.log);   // not |tier|, which every log has
 }
 
 /** A game worth reading: the user played it, it reached turn 5 and it is over. */
