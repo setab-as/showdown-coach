@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { availableParallelism, freemem } from 'node:os';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import type { ReplayData } from '@fulllifegames/replay-core';
 import type { priceGame } from './engine/price-game.ts';
+import { ENGINE_VERSION, PRICING_VERSION } from './engine/version.ts';
 import { sideOf } from './fetch.ts';
 import { SAFE_ID, saveJson } from './files.ts';
 import { findHabitTurns } from './habits.ts';
@@ -16,12 +16,6 @@ import type { Game, HabitTurn, PricedGame, Side } from './types.ts';
 
 export type PriceJob = Parameters<typeof priceGame>[0];
 export interface PriceRun { priced: PricedGame[]; failed: { id: string; reason: string }[] }
-
-// Raise this whenever src/engine/ or a package it prices with changes what a price means, so saved prices are redone.
-const PRICING_VERSION = 1;
-
-const ENGINE_VERSION: string = JSON.parse(readFileSync(
-  new URL('../node_modules/@fulllifegames/eval-engine/package.json', import.meta.url), 'utf8')).version;
 
 const WORKER = new URL('./engine/worker.ts', import.meta.url);
 const BYTES_PER_WORKER = 1024 ** 3;   // a worker was measured at just under this while pricing
