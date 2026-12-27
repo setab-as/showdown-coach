@@ -24,99 +24,62 @@ const games = (...turns: PricedTurn[][]) => turns.map((each, i) => game(each, { 
 /** Three games with one turn of each cost. */
 const costing = (...costs: number[]) => games(...costs.map(cost => [turn(cost)]));
 
+/** The examples of the only habit, when each turn is in a game of its own. */
+const examples = (...turns: PricedTurn[]) => summarise(games(...turns.map(each => [each]))).habits[0]!.examples;
+
+/** The turn numbers of the examples, for turns numbered from 1 in the order given. */
+const chosen = (...turns: PricedTurn[]) => examples(...turns.map((each, i) => ({ ...each, turn: i + 1 })))
+  .map(each => each.turn);
+
 const found = (list: { id: HabitId }[]) => list.map(each => each.id);
 
 describe('summarise', () => {
   test('a habit needs three different games', () => {
     const five = [[turn(5), turn(5), turn(5)], [turn(5), turn(5)]];
-    const two = summarise(games(...five));
-    assert.deepEqual([two.ranked, two.unclear], [[], []]);
-    const three = summarise(games(...five, [turn(5)]));
-    assert.deepEqual(found([...three.ranked, ...three.unclear]), ['stayed-in']);
-    assert.deepEqual([three.ranked[0]!.count, three.ranked[0]!.games], [6, 3]);
+    assert.deepEqual(summarise(games(...five)).habits, []);
+    const { habits } = summarise(games(...five, [turn(5)]));
+    assert.deepEqual(found(habits), ['stayed-in']);
+    assert.deepEqual([habits[0]!.count, habits[0]!.games], [6, 3]);
   });
 
-  test('a clear cost is ranked', () => {
-    const { ranked, unclear } = summarise(costing(8, 10, 12));
-    assert.deepEqual([found(ranked), unclear], [['stayed-in'], []]);
-    assert.equal(ranked[0]!.averageCost, 10);
-    assert.equal(ranked[0]!.totalCost, 30);
-    assert.ok(Math.abs(ranked[0]!.margin! - 2.31) < 0.01, `${ranked[0]!.margin}`);
-  });
-
-  test('a noisy cost is not', () => {
-    const { ranked, unclear } = summarise(costing(20, -20, 3));
-    assert.deepEqual([ranked, found(unclear)], [[], ['stayed-in']]);
-    assert.equal(unclear[0]!.averageCost, 1);
-  });
-
-  test('the safety check can hold a habit back', () => {
-    const checked = (...checks: (number | null)[]) => summarise(games(
-      ...[8, 10, 12].map((cost, i) => [turn(cost, { costExpected: checks[i]! })])));
-    assert.deepEqual(found(checked(-5, 1, 1).unclear), ['stayed-in']);
-    assert.deepEqual(found(checked(null, null, null).unclear), ['stayed-in']);
-    assert.deepEqual(found(checked(null, 1, null).ranked), ['stayed-in']);
-  });
-
-  test('held Tera uses the cautious price', () => {
-    const { ranked } = summarise(games([held(30, 8)], [held(30, 10)], [held(30, 12)]));
-    assert.equal(ranked[0]!.averageCost, 10);
-    assert.equal(ranked[0]!.totalCost, 30);
-    assert.deepEqual(ranked[0]!.examples.map(each => each.cost), [12, 10, 8]);
-    const heldBack = summarise(games([held(-30, 8)], [held(-30, 10)], [held(-30, 12)]));
-    assert.deepEqual(found(heldBack.unclear), ['tera-held']);
-    assert.deepEqual(found(summarise(games([held(30, -8)], [held(30, -10)], [held(30, -12)])).unclear), ['tera-held']);
-  });
-
-  test('habits rank by total points', () => {
-    const often = turn(5);
-    const costly = turn(8, { habit: 'bad-setup' });
-    const { ranked } = summarise(games([often, often, costly], [often, often, costly], [often, often, costly]));
-    assert.deepEqual(found(ranked), ['stayed-in', 'bad-setup']);
-  });
-
-  test('habits with an unclear cost are listed most frequent first', () => {
-    const rare = turn(null);
-    const often = turn(null, { habit: 'bad-setup' });
-    const { unclear } = summarise(games([rare, often, often], [rare, often], [rare, often]));
-    assert.deepEqual(found(unclear), ['bad-setup', 'stayed-in']);
+  test('habits rank by games, then by times', () => {
+    const wide = turn(1);
+    const often = turn(9, { habit: 'bad-setup' });
+    const rare = turn(9, { habit: 'over-switched' });
+    const { habits } = summarise(games(
+      [wide, rare, often, often, often], [wide, rare, often, often, often], [wide, rare, often, often, often],
+      [wide]));
+    assert.deepEqual(found(habits), ['stayed-in', 'bad-setup', 'over-switched']);
+    assert.deepEqual(habits.map(each => [each.count, each.games]), [[4, 4], [9, 3], [3, 3]]);
   });
 
   test('turns without a price still count', () => {
-    const { ranked } = summarise(games([turn(10), turn(null, { knockedOut: true })], [turn(10)], [turn(10)]));
-    assert.deepEqual(
-      [ranked[0]!.count, ranked[0]!.knockedOut, ranked[0]!.averageCost, ranked[0]!.totalCost], [4, 1, 10, 30]);
-  });
-
-  test('fewer than three prices is unclear', () => {
-    const { ranked, unclear } = summarise(games([turn(10)], [turn(10)], [turn(null)]));
-    assert.deepEqual([ranked, found(unclear)], [[], ['stayed-in']]);
-    const none = summarise(games([turn(null)], [turn(null)], [turn(null)])).unclear[0]!;
-    assert.deepEqual([none.averageCost, none.margin, none.totalCost, none.examples], [null, null, 0, []]);
+    const { habits } = summarise(games([turn(10), turn(null, { knockedOut: true })], [turn(10)], [turn(10)]));
+    assert.deepEqual([habits[0]!.count, habits[0]!.knockedOut], [4, 1]);
   });
 
   test('the most common Pokémon is named', () => {
     const mostly = (...names: string[]) => summarise(games(
       ...names.slice(0, 3).map((name, i) => [name, ...(i === 0 ? names.slice(3) : [])]
-        .map(pokemon => turn(1, { pokemon }))))).ranked[0]!.mostly;
+        .map(pokemon => turn(1, { pokemon }))))).habits[0]!.mostly;
     assert.deepEqual(mostly('Scizor', 'Latios', 'Latios', 'Glimmora', 'Kyurem'), { pokemon: 'Latios', count: 2 });
     assert.equal(mostly('Scizor', 'Latios', 'Glimmora', 'Kyurem', 'Gholdengo'), null);
   });
 
   test('turns are counted per win and per loss', () => {
-    const { ranked } = summarise([
+    const { habits } = summarise([
       game([turn(1), turn(1), turn(1)], { id: 'a' }),
       game([turn(1)], { id: 'b', result: 'loss' }),
       game([], { id: 'c', result: 'loss' }),
       game([turn(1)], { id: 'd', result: 'tie' }),
     ]);
-    assert.deepEqual([ranked[0]!.perWin, ranked[0]!.perLoss], [3, 0.5]);
+    assert.deepEqual([habits[0]!.perWin, habits[0]!.perLoss], [3, 0.5]);
   });
 
   test('rates are null when there are no wins or no losses', () => {
-    const won = summarise(costing(1, 1, 1)).ranked[0]!;
+    const won = summarise(costing(1, 1, 1)).habits[0]!;
     assert.deepEqual([won.perWin, won.perLoss], [1, null]);
-    const lost = summarise(costing(1, 1, 1).map(each => ({ ...each, result: 'loss' as const }))).ranked[0]!;
+    const lost = summarise(costing(1, 1, 1).map(each => ({ ...each, result: 'loss' as const }))).habits[0]!;
     assert.deepEqual([lost.perWin, lost.perLoss], [null, 1]);
   });
 
@@ -138,14 +101,55 @@ describe('summarise', () => {
     assert.equal(report.notRebuilt, 3);
   });
 
-  test('examples are the most costly turns', () => {
-    const list = [5, -3, 9, 7, 2].map((cost, i) => [turn(cost, { turn: 10 + i })]);
-    const { examples } = summarise(games(...list)).ranked[0] ?? summarise(games(...list)).unclear[0]!;
-    assert.deepEqual(examples.map(each => each.cost), [9, 7, 5]);
-    assert.deepEqual(examples[0], {
-      gameId: 'gen9ou-3', gameNumber: 3, opponent: 'PlayerTwo', turn: 12, cost: 9,
-      played: 'Draco Meteor', fix: 'switch to Scizor',
+  test('examples are the costliest turns the engine agrees on', () => {
+    const list = examples(...[5, 9, 7, 2].map((cost, i) => turn(cost, { turn: 10 + i })));
+    assert.deepEqual(list.map(each => each.suggestion), Array(3).fill('switch to Scizor'));
+    assert.deepEqual(list.map(each => each.turn), [11, 12, 10]);
+    assert.deepEqual(list[0], {
+      gameId: 'gen9ou-2', gameNumber: 2, opponent: 'PlayerTwo', turn: 11,
+      played: 'Draco Meteor', suggestion: 'switch to Scizor',
     });
-    assert.deepEqual(summarise(costing(-1, -2, 0)).unclear[0]!.examples, []);
+  });
+
+  test('a turn the two prices disagree on has no suggestion', () => {
+    const list = examples(turn(20, { turn: 1, costExpected: -1 }), turn(2, { turn: 2 }), turn(2, { turn: 3 }));
+    assert.deepEqual(list.map(each => [each.turn, each.suggestion]),
+      [[2, 'switch to Scizor'], [3, 'switch to Scizor'], [1, null]]);
+  });
+
+  test('a check of exactly zero is enough', () => {
+    assert.equal(examples(turn(72, { costExpected: 0 }), turn(null), turn(null))[0]!.suggestion, 'switch to Scizor');
+  });
+
+  test('a tiny gain is not suggested', () => {
+    const suggested = (cost: number) =>
+      examples(turn(cost, { costExpected: 5 }), turn(null), turn(null))[0]!.suggestion;
+    assert.deepEqual([suggested(0.9), suggested(1)], [null, 'switch to Scizor']);
+  });
+
+  test('a missing price or check means no suggestion', () => {
+    const list = examples(turn(9, { costExpected: null }), turn(null, { costExpected: 9 }), turn(null));
+    assert.deepEqual(list.map(each => each.suggestion), [null, null, null]);
+  });
+
+  test('other turns fill up the examples', () => {
+    const fell = turn(null, { knockedOut: true });
+    assert.deepEqual(chosen(turn(0), turn(null), fell, turn(-4), fell), [3, 5, 1]);
+    // A suggestion comes before a knock-out without one.
+    assert.deepEqual(chosen(fell, turn(5), turn(null)), [2, 1, 3]);
+  });
+
+  test('examples of one game are in turn order', () => {
+    const late = turn(null, { turn: 30 });
+    const early = turn(null, { turn: 4 });
+    const { habits } = summarise(games([late, early], [turn(null)], [turn(null)]));
+    assert.deepEqual(habits[0]!.examples.map(each => [each.gameNumber, each.turn]), [[1, 4], [1, 30], [2, 1]]);
+  });
+
+  test('held Tera puts the cautious price first', () => {
+    assert.deepEqual(chosen(held(30, 1), held(5, 10), held(0, 0)), [2, 1, 3]);
+    // Expected price 20 with a check below zero, then expected price 10 with a check of zero.
+    assert.deepEqual(examples(held(-1, 20), held(0, 10), held(0, 0)).map(each => each.suggestion),
+      ['switch to Scizor', null, null]);
   });
 });
