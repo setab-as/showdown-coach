@@ -1,10 +1,9 @@
 import { describe, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { start } from '../src/start.ts';
 
 async function project(t: TestContext): Promise<string> {
@@ -84,13 +83,43 @@ describe('starting without the command line', () => {
     assert.equal(code, 1);
     assert.deepEqual([reported, lines], [[], []]);
   });
+});
 
-  test('stops quietly when started as a program and nothing can be typed', () => {
-    // Without a username no report is made, so nothing is downloaded.
-    const script = fileURLToPath(new URL('../src/start.ts', import.meta.url));
-    const { status, stdout, stderr } = spawnSync(process.execPath, [script], { encoding: 'utf8', input: '' });
+/**
+ * start.ts run as a program from a copy in a temporary folder, beside a made-up cli.ts. It sees nothing of this
+ * project's saved data and has no way to download anything.
+ */
+async function program(t: TestContext, input: string) {
+  const root = await project(t);
+  await mkdir(join(root, 'src'));
+  for (const file of ['start.ts', 'files.ts']) {
+    await copyFile(new URL(`../src/${file}`, import.meta.url), join(root, 'src', file));
+  }
+  await writeFile(join(root, 'src', 'cli.ts'), `export const downloadJson = null;
+export async function main(argv: string[]) {
+  console.log('REPORT ' + argv.join(' '));
+  return 0;
+}
+`);
+  await writeFile(join(root, 'package.json'), '{"type":"module"}');
+  const { status, stdout, stderr } = spawnSync(process.execPath, [join(root, 'src', 'start.ts')],
+    { encoding: 'utf8', input });
+  return { root, status, stdout, stderr };
+}
+
+describe('start.ts run as a program', () => {
+  test('asks, then makes the report for the name typed', async t => {
+    const { root, status, stdout, stderr } = await program(t, 'Some One\n');
+    assert.equal(status, 0, stderr);
+    assert.match(stdout, /Your Showdown username: [\s\S]*REPORT --user=Some One/);
+    assert.deepEqual(JSON.parse(await readFile(join(root, 'data', 'last-user.json'), 'utf8')), { user: 'Some One' });
+  });
+
+  test('stops quietly when nothing can be typed', async t => {
+    const { status, stdout, stderr } = await program(t, '');
     assert.equal(status, 1);
     assert.match(stdout, /Your Showdown username/);
+    assert.doesNotMatch(stdout, /REPORT/);
     assert.equal(stderr, '');
   });
 });
