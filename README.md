@@ -116,6 +116,11 @@ FullLifeGames (MIT). This project adds the rules that find habits, the way their
 report across many games. Some code is adapted from PS Dashboard. See
 [third-party notices](THIRD_PARTY_NOTICES.md).
 
+## Licence
+
+[MIT](LICENSE). The parts adapted from PS Dashboard keep their own notice in
+[third-party notices](THIRD_PARTY_NOTICES.md).
+
 ## Related tools
 
 - [PS Dashboard](https://github.com/FullLifeGames/PSDashboard): single-game review with a win graph and blunder labels
