@@ -23,8 +23,9 @@ problems, described below, that it was not built to catch.
 Three full Gen 9 OU games by the player behind the [engine trial](engine-trial.md): 28, 10 and 29 turns, two
 losses and a win, all with the same team as before. Every turn was rebuilt.
 
-The replays were downloaded one by one. Searching for a player's replays has still only been tested with saved
-search results.
+The replays were downloaded one by one. A later run searched Showdown for a player's replays, found seven usable
+games and made the report. A search with more than one page of results (over 50 replays) has still only been tested
+with saved search results.
 
 ## The costliest turns
 
