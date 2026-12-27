@@ -1,7 +1,8 @@
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { toId, type ReplayData } from '@fulllifegames/replay-core';
+import { SAFE_ID, saveJson } from './files.ts';
 import type { Side } from './types.ts';
 
 export type FetchJson = (url: string) => Promise<unknown>;
@@ -9,7 +10,6 @@ export interface FoundGames { games: ReplayData[]; notice: string | null }
 
 const SITE = 'https://replay.pokemonshowdown.com';
 const PAGE_SIZE = 51;                  // a page this long has another one after it
-const SAFE_ID = /^[a-z0-9-]+$/;        // ids come from the network and become file names
 
 interface SearchResult { id: string; uploadtime: number }
 
@@ -37,12 +37,6 @@ async function readReplay(path: string): Promise<ReplayData | null> {
   } catch {
     return null;
   }
-}
-
-async function saveReplay(path: string, replay: ReplayData): Promise<void> {
-  // Renaming is all or nothing, so a stopped run leaves no half file behind.
-  await writeFile(`${path}.tmp`, JSON.stringify(replay));
-  await rename(`${path}.tmp`, path);
 }
 
 async function savedGames(dir: string, user: string): Promise<ReplayData[]> {
@@ -99,7 +93,7 @@ export async function findGames(options: {
         const data = await request(`${SITE}/${id}.json`);
         if (isReplay(data)) {
           replay = data;
-          await saveReplay(path, replay);
+          await saveJson(path, replay);
         } else if (Array.isArray(await request(searchUrl))) {
           skipped++;   // search still answers, so only this replay is at fault
         } else {

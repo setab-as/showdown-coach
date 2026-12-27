@@ -1,7 +1,7 @@
 // The usage stats parser is adapted from PS Dashboard's src/lib/smogon/stats-parse.ts, and reading OU before
 // Ubers follows its src/lib/smogon-sets.ts (https://github.com/FullLifeGames/PSDashboard, MIT licence, see
 // THIRD_PARTY_NOTICES.md).
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   sourceDetail, toId,
@@ -9,6 +9,7 @@ import {
 } from '@fulllifegames/replay-core';
 import { Dex } from '@pkmn/dex';
 import type { FetchJson } from './fetch.ts';
+import { saveJson } from './files.ts';
 
 export interface SetData {
   usage: SmogonUsageStats | null;
@@ -57,9 +58,7 @@ async function loadFile<T>(
       continue;
     }
     if (!isValid(data)) continue;
-    // Renaming is all or nothing, so a stopped run leaves no half file behind.
-    await writeFile(`${saved}.tmp`, JSON.stringify(data));
-    await rename(`${saved}.tmp`, saved);
+    await saveJson(saved, data);
     return data;
   }
   return null;
