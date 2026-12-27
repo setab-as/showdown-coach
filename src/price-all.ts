@@ -81,10 +81,16 @@ export function startThreads(data: SetData, script: URL = WORKER) {
   };
 }
 
+const shortHash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 12);
+
+/** Stands for the usage stats, Tera types and published sets. The notices do not change a price. */
+export function setDataTag({ usage, topTera, published }: SetData): string {
+  return shortHash([usage, [...topTera], published]);
+}
+
 /** What a saved price depends on. A save with another tag is priced again. */
-export function pricedWithTag(teamText: string | null, habits: HabitTurn[]): string {
-  const hash = createHash('sha256').update(JSON.stringify([teamText, habits])).digest('hex').slice(0, 12);
-  return `engine ${ENGINE_VERSION}, pricing ${PRICING_VERSION}, ${hash}`;
+export function pricedWithTag(teamText: string | null, habits: HabitTurn[], dataTag: string): string {
+  return `engine ${ENGINE_VERSION}, pricing ${PRICING_VERSION}, ${shortHash([teamText, habits, dataTag])}`;
 }
 
 function read(replay: ReplayData, side: Side, teamText: string | null): Game {
@@ -123,6 +129,7 @@ export async function priceAll({ games, user, teams, data, dir, workers, price, 
   await mkdir(dir, { recursive: true });
   const threads = price ? null : startThreads(data);
   const priceNew = price ?? threads!.price;
+  const dataTag = setDataTag(data);   // once, because it is several megabytes to go through
 
   /** The saved prices where they still hold, else new ones. */
   async function priceOne(replay: ReplayData): Promise<PricedGame> {
@@ -131,7 +138,7 @@ export async function priceAll({ games, user, teams, data, dir, workers, price, 
     const teamText = teamFor(replay.log, side, teams);
     const game = read(replay, side, teamText);
     const habits = findHabitTurns(game);
-    const pricedWith = pricedWithTag(teamText, habits);
+    const pricedWith = pricedWithTag(teamText, habits, dataTag);
     const path = SAFE_ID.test(replay.id) ? join(dir, `${replay.id}.json`) : null;
 
     const saved = path && await loadSaved(path, replay.id, pricedWith);

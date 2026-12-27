@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setImmediate as tick, setTimeout as sleep } from 'node:timers/promises';
 import type { ReplayData } from '@fulllifegames/replay-core';
-import { defaultWorkers, priceAll, pricedWithTag, startThreads, type PriceJob } from '../src/price-all.ts';
+import { defaultWorkers, priceAll, pricedWithTag, setDataTag, startThreads, type PriceJob } from '../src/price-all.ts';
 import type { SetData } from '../src/set-data.ts';
 import type { HabitTurn, PricedGame } from '../src/types.ts';
 
@@ -70,7 +70,7 @@ describe('priceAll', { concurrency: true }, () => {
     assert.deepEqual([job!.replay, job!.teamText, job!.data], [shortGame, teamText, data]);
     assert.equal(job!.game.opponent, 'PlayerTwo');
     assert.ok(job!.habits.length > 0);
-    assert.equal(job!.pricedWith, pricedWithTag(teamText, job!.habits));
+    assert.equal(job!.pricedWith, pricedWithTag(teamText, job!.habits, setDataTag(data)));
   });
 
   test('saved games are not priced again', async t => {
@@ -90,6 +90,18 @@ describe('priceAll', { concurrency: true }, () => {
     assert.notEqual(edited, teamText);
     await priceAll({ ...options(dir), teams: [edited], price: second.price });
     assert.deepEqual(second.asked.sort(), ids(three));
+  });
+
+  test('other set data prices the game again', async t => {
+    const dir = await tempDir(t);
+    await priceAll({ ...options(dir), price: fakePrice().price });
+    const filled: SetData = { ...data, published: [{ Latios: {} }] };
+    const second = fakePrice();
+    await priceAll({ ...options(dir), data: filled, price: second.price });
+    assert.deepEqual(second.asked.sort(), ids(three));
+    const third = fakePrice();
+    await priceAll({ ...options(dir), data: { ...filled, notices: ['a notice'] }, price: third.price });
+    assert.deepEqual(third.asked, []);
   });
 
   test('a half-written save is priced again', async t => {
@@ -271,12 +283,31 @@ describe('pricedWithTag', () => {
     habit: 'stayed-in', turn: 2, pokemon: 'Latios', versus: 'Kyurem', knockedOut: false, fix: { kind: 'switch' },
   };
 
-  test('changes with the team and with the habits', () => {
-    const tag = pricedWithTag('team', [habit]);
-    assert.equal(tag, pricedWithTag('team', [{ ...habit }]));
+  test('changes with the team, the habits and the set data', () => {
+    const tag = pricedWithTag('team', [habit], 'data');
+    assert.equal(tag, pricedWithTag('team', [{ ...habit }], 'data'));
     assert.match(tag, /^engine 1\.2\.3, pricing 1, [0-9a-f]{12}$/);
-    for (const other of [pricedWithTag(null, [habit]), pricedWithTag('team', [{ ...habit, turn: 3 }])]) {
-      assert.notEqual(other, tag);
-    }
+    const others = [
+      pricedWithTag(null, [habit], 'data'), pricedWithTag('team', [{ ...habit, turn: 3 }], 'data'),
+      pricedWithTag('team', [habit], 'other data'),
+    ];
+    for (const other of others) assert.notEqual(other, tag);
+  });
+});
+
+describe('setDataTag', () => {
+  const teraOf = (type: string): SetData => ({ ...data, topTera: new Map([['latios', type]]) });
+
+  test('a change in the top Tera types alone changes the tag', () => {
+    assert.notEqual(setDataTag(teraOf('Steel')), setDataTag(teraOf('Fire')));
+    assert.equal(setDataTag(teraOf('Steel')), setDataTag(teraOf('Steel')));
+  });
+
+  test('changes with the usage stats and published sets, not with the notices', () => {
+    const tag = setDataTag(data);
+    const usage = { format: 'gen9ou', month: '2026-11', source: 'made up', pokemon: {} };
+    assert.notEqual(setDataTag({ ...data, usage }), tag);
+    assert.notEqual(setDataTag({ ...data, published: [{ Latios: {} }] }), tag);
+    assert.equal(setDataTag({ ...data, notices: ['a notice'] }), tag);
   });
 });
