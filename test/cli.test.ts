@@ -1,11 +1,13 @@
 import { describe, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { ReplayData } from '@fulllifegames/replay-core';
-import { parseCli, run, type CliOptions } from '../src/cli.ts';
+import { downloadJson, main, parseCli, run, type CliOptions } from '../src/cli.ts';
 import type { FetchJson } from '../src/fetch.ts';
 import type { PriceJob } from '../src/price-all.ts';
 import type { PricedGame } from '../src/types.ts';
@@ -166,5 +168,60 @@ describe('a run', () => {
     const root = await project(t, three, false);
     assert.equal((await runIn(root)).code, 0);
     assert.match(await page(root), /3 games were read without your team/);
+  });
+});
+
+describe('the download', () => {
+  test('reads JSON, sends no headers and gives up after a while', async t => {
+    const fetched = t.mock.method(globalThis, 'fetch', async () => new Response('{"id":1}'));
+    assert.deepEqual(await downloadJson('https://example.test/a.json'), { id: 1 });
+    const [address, settings] = fetched.mock.calls[0]!.arguments;
+    assert.equal(address, 'https://example.test/a.json');
+    assert.deepEqual(Object.keys(settings!), ['signal']);
+    assert.ok(settings!.signal instanceof AbortSignal);
+  });
+
+  test('fails on a response that is not ok', async t => {
+    t.mock.method(globalThis, 'fetch', async () => new Response('{}', { status: 404 }));
+    await assert.rejects(downloadJson('https://example.test/a.json'), /404/);
+  });
+});
+
+/** What the command prints, as two lists of lines. */
+async function command(argv: string[], root: string) {
+  const out: string[] = [];
+  const errors: string[] = [];
+  const code = await main(argv,
+    { root, fetchJson: site([]), log: line => out.push(line), logError: line => errors.push(line) });
+  return { code, out, errors };
+}
+
+describe('the command', () => {
+  test('answers a wrong option with a sentence and the usage', async t => {
+    const { code, errors } = await command(['--games', '3'], await project(t, []));
+    assert.equal(code, 1);
+    assert.deepEqual(errors, [
+      'Give your Showdown username with --user.',
+      'Usage: node src/cli.ts --user <name> [--games <number>] [--show-names] [--public]',
+    ]);
+  });
+
+  test('prints one line for an error nothing expected', async t => {
+    const root = await project(t, []);
+    await rm(join(root, 'data'), { recursive: true });
+    await writeFile(join(root, 'data'), 'not a folder');
+    const { code, errors } = await command(['--user', 'PlayerOne'], root);
+    assert.equal(code, 1);
+    assert.equal(errors.length, 1);
+    assert.match(errors[0]!, /^The report could not be made: [^\n]+$/);
+  });
+
+  test('runs when it is started as a program', () => {
+    // A wrong command line stops before anything is read or downloaded.
+    const script = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
+    const { status, stderr } = spawnSync(process.execPath, [script], { encoding: 'utf8' });
+    assert.equal(status, 1);
+    assert.match(stderr, /--user/);
+    assert.match(stderr, /^Usage: /m);
   });
 });
