@@ -62,8 +62,23 @@ function habitTurn(habit: HabitId, turn: GameTurn, pokemon: string, fix: Fix): H
   };
 }
 
+/**
+ * What to try instead of an attack that did nothing: the known attack of another type that the type chart favours
+ * most, or any other action when there is none.
+ */
+function immunityFix(game: Game, { own, opposing }: GameTurn, usedId: string): Fix {
+  const usedType = dex.moves.get(usedId).type;
+  const attacks = (game.team.find(member => member.species === own.species)?.moves ?? [])
+    .filter(id => dex.moves.get(id).type !== usedType)
+    .map(id => ({ id, multiplier: attackEffectiveness(id, opposing.types) ?? 0 }))
+    .filter(({ multiplier }) => multiplier > 0);
+  const best = Math.max(...attacks.map(({ multiplier }) => multiplier));
+  const moveIds = attacks.filter(({ multiplier }) => multiplier === best).map(({ id }) => id);
+  return moveIds.length ? { kind: 'move', moveIds } : { kind: 'other' };
+}
+
 /** The habits that can happen on any turn, any number of times. */
-function turnHabits(turn: GameTurn, previous: GameTurn | undefined): HabitTurn[] {
+function turnHabits(game: Game, turn: GameTurn, previous: GameTurn | undefined): HabitTurn[] {
   const { own, opposing, bench, played } = turn;
   const found: HabitTurn[] = [];
   const threatened = beats(opposing, own);
@@ -88,7 +103,7 @@ function turnHabits(turn: GameTurn, previous: GameTurn | undefined): HabitTurn[]
     found.push(habitTurn('bad-setup', turn, own.species, { kind: 'not-setup' }));
   }
   if (move && turn.immune) {
-    found.push(habitTurn('hit-immunity', turn, own.species, { kind: 'other' }));
+    found.push(habitTurn('hit-immunity', turn, own.species, immunityFix(game, turn, move)));
   }
   return found;
 }
@@ -149,7 +164,7 @@ function skippedRemoval(game: Game): HabitTurn | null {
 
 /** Every turn of the game that shows one of the habits, in turn order. */
 export function findHabitTurns(game: Game): HabitTurn[] {
-  const found = game.turns.flatMap((turn, i) => turnHabits(turn, game.turns[i - 1]));
+  const found = game.turns.flatMap((turn, i) => turnHabits(game, turn, game.turns[i - 1]));
   for (const once of [heldTera(game), skippedHazards(game), skippedRemoval(game)]) {
     if (once) found.push(once);
   }

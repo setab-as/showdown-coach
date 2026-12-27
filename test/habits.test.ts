@@ -102,3 +102,31 @@ test('each habit carries its fix and its Pokémon', () => {
   const sentIn = first([{ own: lando, opposing: zamazenta, played: to('Kingambit'), fainted: 'Kingambit' }]);
   assert.deepEqual([sentIn.pokemon, sentIn.versus, sentIn.knockedOut, sentIn.fix], ['Kingambit', 'Zamazenta', true, { kind: 'other' }]);
 });
+
+const darkrai = mon('Darkrai', ['Dark']);
+const immuneFix = (user: Mon, moves: string[], used: string, opposing: Mon) => findHabitTurns(game(
+  [{ own: user, opposing, bench: [], played: move(used), immune: true }], [member(user, null, moves)],
+)).find(h => h.habit === 'hit-immunity')!.fix;
+
+test('an immune attack is compared with the best attack by type', () => {
+  const moves = ['darkpulse', 'psyshock', 'focusblast', 'nastyplot'];
+  assert.deepEqual(immuneFix(darkrai, moves, 'psyshock', gambit), { kind: 'move', moveIds: ['focusblast'] });
+});
+
+test('equally good attacks are all allowed', () => {
+  const moves = ['psyshock', 'focusblast', 'closecombat', 'shadowball'];
+  assert.deepEqual(immuneFix(darkrai, moves, 'psyshock', gambit),
+    { kind: 'move', moveIds: ['focusblast', 'closecombat'] });
+});
+
+test('another attack of the same type is not a fix', () => {
+  const rotom = mon('Rotom-Wash', ['Electric', 'Water']);
+  assert.deepEqual(immuneFix(lando, ['earthpower', 'earthquake', 'uturn'], 'earthpower', rotom),
+    { kind: 'move', moveIds: ['uturn'] });
+});
+
+test('without another attack any action will do', () => {
+  // Nasty Plot is a status move, Shadow Ball does nothing to a Normal type, Seismic Toss is not judged by type.
+  const moves = ['psyshock', 'nastyplot', 'shadowball', 'seismictoss'];
+  assert.deepEqual(immuneFix(darkrai, moves, 'psyshock', blissey), { kind: 'other' });
+});
