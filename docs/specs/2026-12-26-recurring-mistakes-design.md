@@ -239,7 +239,7 @@ habit happens, which is still useful **(my call)**.
 
 ## Setup
 
-TypeScript on Node.js 24, which is installed. The engine needs 20 or newer, and 24 runs TypeScript
+TypeScript on Node.js 24.2 or newer. The engine needs 20 or newer, and 24 runs TypeScript
 without a build step. Engine package versions are pinned exactly, because the project is young and
 changes often.
 

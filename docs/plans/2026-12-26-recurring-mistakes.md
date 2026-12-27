@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- Node.js 24. Imports between our files end in `.ts`.
+- Node.js 24.2 or newer. Imports between our files end in `.ts`.
 - Pin exactly: `@fulllifegames/eval-engine` 1.2.3, `@fulllifegames/replay-core` 1.2.3, `@pkmn/sim` 0.11.3, `@pkmn/mods` 0.11.3, `@pkmn/dex` 0.11.3, `@pkmn/data` 0.11.3, `@pkmn/client` 0.7.5, `@pkmn/protocol` 0.7.5, `@pkmn/smogon` 0.6.4, `@smogon/calc` 0.12.0.
 - Format is `gen9ou` only. Only finished, saved public replays are read.
 - "Points" are percentage points of win chance. The engine's score times 50 gives points.
@@ -680,7 +680,7 @@ export function start(given: {
 | `a damaged last-user file is ignored` | no error, nothing offered |
 
 - [ ] **Step 2: Implement `src/start.ts`.** The last username is kept in `data/last-user.json`. Started directly, it asks through `node:readline/promises`.
-- [ ] **Step 3: Write `make-report.cmd`** for Windows, with CRLF line endings kept by `.gitattributes`. It works from its own folder, whatever the path holds. In order: find Node.js (also in `%ProgramFiles%\nodejs`, for a computer that has not been restarted since installing it), check that it is 24 or newer, run `npm ci` when `node_modules` is missing and say so, run `src/start.ts`, and open `report\index.html` only on code 0. On any failure it says what is wrong in one plain sentence and waits for a key. The username never passes through the batch file.
+- [ ] **Step 3: Write `make-report.cmd`** for Windows, with CRLF line endings kept by `.gitattributes`. It works from its own folder, whatever the path holds. In order: find Node.js (also in `%ProgramFiles%\nodejs`, for a computer that has not been restarted since installing it), check that it is 24.2 or newer, run `npm ci` when `node_modules` is missing and say so, run `src/start.ts`, and open `report\index.html` only on code 0. On any failure it says what is wrong in one plain sentence and waits for a key. The username never passes through the batch file.
 - [ ] **Step 4: Update `README.md`:** on Windows, double-click `make-report.cmd`; the commands stay for everyone else.
 - [ ] **Step 5: Run `npm test` and `npm run check`**, and run `make-report.cmd` once in each failing case that can be set up safely. Expected: all pass, and each message is right.
 - [ ] **Step 6: Commit** in small pieces.
