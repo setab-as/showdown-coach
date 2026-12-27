@@ -5,6 +5,11 @@ Finds the mistakes you keep making in Gen 9 OU on Pokémon Showdown.
 It reads your saved replays and writes a one-page report. A review of one game can say that turn 14 was a
 mistake. Looking across many games shows what you do again and again, which is the thing worth practising.
 
+![The top of a report. Each habit has a count, a bar for the share of games it happened in, and example turns with a move to try.](docs/sample-report.png)
+
+This is the top of a report on seven real games, with the names left out. To see all of it, download
+[the sample page](docs/sample-report.html) and open it in a browser.
+
 ## What the report shows
 
 - Your three most repeated habits, ranked by the number of games they appear in. For each: how often it
