@@ -499,64 +499,110 @@ export function summarise(games: PricedGame[]): HabitReport;
 
 ---
 
-### Task 9: The report page
+### Task 9: The report page, without points
 
 **Files:**
 - Create: `src/report.ts`
-- Test: `test/report.test.ts`
+- Modify: `src/habits.ts`, `src/summary.ts`
+- Test: `test/habits.test.ts`, `test/summary.test.ts`, `test/report.test.ts`
 
 **Interfaces:**
-- Consumes: `HabitReport`, `HabitStats` from `src/summary.ts`; `PriceRun['failed']`.
-- Produces:
+- Consumes: `PricedGame`; `PriceRun['failed']`.
+- Produces, replacing the types of the same name from Task 7:
 
 ```ts
+// src/summary.ts
+export interface Example {
+  gameId: string; gameNumber: number; opponent: string; turn: number;
+  played: string;
+  suggestion: string | null;   // the fix, when its price is 1 or more and its check is not below zero
+}
+export interface HabitStats {
+  id: HabitId; count: number; games: number; knockedOut: number;
+  mostly: { pokemon: string; count: number } | null;   // when it is a third of the turns or more
+  perWin: number | null; perLoss: number | null;       // null when there are no such games
+  examples: Example[];                                 // up to 3, see Step 4
+}
+export interface HabitReport {
+  habits: HabitStats[];        // in 3 or more games, most games first, then most turns
+  games: { total: number; wins: number; losses: number; ties: number };
+  luck: Game['luck'];
+  notRebuilt: number;
+  smallSample: boolean;        // fewer than 15 games
+}
+
+// src/report.ts
 export function renderReport(report: HabitReport, options: {
   user: string; showNames: boolean; publicMode: boolean;
   teamUnknown: number;                               // games read without the player's team
   notices: string[]; failed: PriceRun['failed'];
-}): string;   // a complete HTML page, styles included, no outside files
+}): string;   // a complete HTML page, styles included, no scripts and no outside files
 ```
 
-Habit titles, exactly:
-
-| Id | Title |
-|---|---|
-| `stayed-in` | Stayed in against something that beats your Pokémon |
-| `bad-switch-in` | Switched into a weakness |
-| `over-switched` | Switched two turns in a row |
-| `tera-held` | Held Tera while a Pokémon was knocked out |
-| `skipped-hazards` | Never set hazards |
-| `skipped-removal` | Never removed hazards |
-| `bad-setup` | Set up in front of something that beats your Pokémon |
-| `hit-immunity` | Attacked into an immunity |
-
-- [ ] **Step 1: Check the turn link.** Open `https://replay.pokemonshowdown.com/<id>?turn=5` for a real replay. If it opens at turn 5, use that form. If not, link to the replay and show the turn number in the text.
-
-- [ ] **Step 2: Write the failing tests:**
+- [ ] **Step 1: Write the failing immunity tests** in `test/habits.test.ts`, on the fix of the `hit-immunity` turn:
 
 | Test | Assertion |
 |---|---|
-| `shows at most three ranked habits` | four in, the fourth title is not in the page |
-| `costs are shown as estimates` | a ranked habit shows `about -6 pts per time (± 2)`; an unclear one shows its count and no `pts` |
-| `opponents are hidden by default` | the opponent's name is absent, `game 12` is present; with `showNames` the name is present |
-| `public mode hides names, links and ids` | no opponent name, no `replay.pokemonshowdown.com`, no replay id, including in the list of failed games, even with `showNames` also on |
-| `names cannot break the page` | opponent `<img src=x>` appears only as `&lt;img src=x&gt;` |
-| `empty groups show a dash` | `perLoss: null` renders `–`; the page never contains `NaN` or `null` |
+| `an immune attack is compared with the best attack by type` | Darkrai knowing Dark Pulse, Psyshock, Focus Blast and Nasty Plot used Psyshock on Kingambit: `{ kind: 'move', moveIds: ['focusblast'] }` |
+| `equally good attacks are all allowed` | two attacks tied for the highest type multiplier are both in `moveIds` |
+| `another attack of the same type is not a fix` | Earth Power met an ability: the team's Earthquake is not in `moveIds` |
+| `without another attack any action will do` | only status moves or attacks that also do nothing are known: `{ kind: 'other' }` |
+
+- [ ] **Step 2: Implement it in `src/habits.ts`.** The known moves are those in `game.team` for that Pokémon. Leave out status moves, moves of the played move's type, and moves the type chart cannot judge or gives 0. Run both commands and commit.
+- [ ] **Step 3: Write the failing summary tests.** Tests about costs, margins and `ranked` or `unclear` go. The others stay, adapted to `habits`. New ones:
+
+| Test | Assertion |
+|---|---|
+| `habits rank by games, then by times` | 4 turns in 4 games come before 9 turns in 3 games; with equal games, more turns come first |
+| `examples are the costliest turns the engine agrees on` | prices 5, 9, 7, 2 with checks above zero: 9, 7, 5 in that order, each with its suggestion |
+| `a turn the two prices disagree on has no suggestion` | price 20 and check -1: `suggestion` is `null`, and it comes after a turn with prices 2 and 2 |
+| `a check of exactly zero is enough` | price 72 and check 0: it has its suggestion |
+| `a tiny gain is not suggested` | price 0.9 and check 5: `suggestion` is `null`; price 1: it has one |
+| `other turns fill up the examples` | no price of 1 or more: three examples without a suggestion, knock-outs first, then in game and turn order |
+| `held Tera puts the cautious price first` | `tera-held` with `cost` 30 and `costExpected` 1 comes after `cost` 5 and `costExpected` 10 |
+
+- [ ] **Step 4: Implement it in `src/summary.ts`**, and remove what no longer has a use. Run both commands and commit.
+- [ ] **Step 5: Write the failing report tests:**
+
+| Test | Assertion |
+|---|---|
+| `shows three habits in full and the rest in one line` | four in: the fourth is only in the `Also seen` line, with its count |
+| `the page shows no points` | no `pts`, `points` or `%` in the visible text |
+| `turns link to that turn of the replay` | `https://replay.pokemonshowdown.com/gen9ou-1?turn=8` |
+| `an example without a suggestion shows only what was played` | contains the played label and no `Try:` |
+| `one is written as one time` | `1 time in`, never `1 times` |
+| `opponents are hidden by default` | the opponent's name is absent, `Game 12` is present; with `showNames` the name is present |
+| `public mode hides names, links and ids` | no opponent or player name, no `replay.pokemonshowdown.com`, no replay id, even with `showNames` on. Failed games are only counted, because a reason can hold a name |
+| `names cannot break the page` | opponent `<img src=x>` appears only as `&lt;img src=x&gt;`; the same for the player's name, notices and failure reasons |
+| `empty groups show a dash` | `perLoss: null` renders `–`; the page never contains `NaN`, `null` or `undefined` |
 | `small samples get a warning` | `smallSample` shows `Based on under 15 games, so these patterns may not hold up.` |
 | `no habits is a real answer` | with none, shows `No habit showed up in three or more games.` |
 | `limits are always stated` | contains the four sentences below |
 
+Habit titles and explanations, exactly:
+
+| Id | Title | Explanation |
+|---|---|---|
+| `stayed-in` | Stayed in against something that beats your Pokémon | The opposing Pokémon had a type or a move that hits yours hard, and a teammate was safe to bring in. |
+| `bad-switch-in` | Switched into a weakness | You brought in a Pokémon that the opposing one hits hard. |
+| `over-switched` | Switched two turns in a row | You chose to switch right after switching. |
+| `tera-held` | Held Tera while a Pokémon was knocked out | Tera would have at least halved the hit that knocked it out. |
+| `skipped-hazards` | Never set hazards | A Pokémon that knows a hazard move was out for two or more turns, and you set none all game. |
+| `skipped-removal` | Never removed hazards | A Pokémon that can clear hazards was out while they were on your side, and you cleared none all game. |
+| `bad-setup` | Set up in front of something that beats your Pokémon | You used a boosting move while the opposing Pokémon could hit yours hard. |
+| `hit-immunity` | Attacked into an immunity | Your attack did nothing to a Pokémon that was already out. |
+
+Limits, exactly:
+
 ```
-Costs are estimates, because the opponent's sets are partly guessed.
-If the engine is wrong the same way every time, a habit can look more or less costly than it is.
-Mistakes cost fewer points in games that were already nearly won or lost.
+A habit is a pattern in your games. Sometimes it was still the right play.
+Suggested moves are an engine's opinion. It partly guesses your opponent's sets, and it can be wrong.
+Suggestions are made knowing what your opponent did that turn, which you could not know.
 Only saved public replays are included, so this may not represent all of your games.
 ```
 
-- [ ] **Step 3: Run `npm test`.** Expected: the new tests FAIL.
-- [ ] **Step 4: Implement `renderReport`** in the order of the design's sketch: summary line, top three habits, unclear habits, luck, notices, failed games, limits. It must be readable on a phone and in dark mode.
-- [ ] **Step 5: Run `npm test` and `npm run check`, then open a page made from test data** in the browser at phone and desktop widths. Expected: all pass and nothing overflows.
-- [ ] **Step 6: Commit** as `Add the report page`.
+- [ ] **Step 6: Implement `renderReport`** in the order of the design's sketch: summary line, top three habits, the `Also seen` line, luck, notices, failed games, limits. It must be readable on a phone and in dark mode. Run both commands and commit.
+- [ ] **Step 7: Open a page made from real games** in the browser at phone and desktop widths, in light and dark. Expected: nothing overflows and the links open at the right turn. Then stop for the user.
 
 ---
 

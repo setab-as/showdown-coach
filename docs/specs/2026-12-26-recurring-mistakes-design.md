@@ -2,14 +2,14 @@
 
 Date: 2026-12-26
 Status: approved 2026-12-26. Revised after the [engine trial](../engine-trial.md) and approved again the
-same day.
+same day. Revised on 2026-12-27 after the [habit check](../habit-check.md): the report shows no points.
 
 Items marked **(my call)** were not discussed. They are proposals to correct while reading.
 
 ## What it is and why
 
 A tool that reads many of one player's finished Gen 9 OU replays and reports the mistakes that
-keep coming back, with an estimate of what each one costs.
+keep coming back, with example turns and what to try instead.
 
 Existing tools (PS Dashboard, Stockkarp, RotomReview, showdown-game-review) review one game at a
 time. In the ones checked on 2026-12-26, none said it tracks repeated mistakes across a player's
@@ -25,13 +25,23 @@ the trial, five of the eight mistakes it flagged were right and three only partl
 judge when to use Tera. So the two jobs are now split:
 
 - **This project's own rules find the habits**, by reading the game log.
-- **The engine only estimates the cost** of each one, and the cost is averaged over many turns.
+- **The engine only prices the turns the rules found.** It never decides what is a habit.
+
+## What changed after the habit check
+
+The design then ranked habits by their average cost in points. On eight games no habit had a clear cost, and the
+largest mistake of the three new games was priced as a small gain. The habits themselves were right 23 times out
+of 23, and the player agreed with 7 of the 9 costliest turns. So, as the player chose:
+
+- **No points in the report.** Habits are ranked by how often they happen, which is a fact from the log.
+- **The engine picks the example turns** and the move suggested for each, without a number.
+- **An attack into an immunity is compared with an attack that works**, not with any other action.
 
 ## Goals
 
 - Give a username, get a report on the last 30 or so OU games.
-- Name the top three habits, how often each happens, roughly what it costs in win chance, and link to
-  the exact turns.
+- Name the top three habits, how often each happens, how often it ended in a knock-out, and link to
+  the exact turns with something to try instead.
 - Keep luck separate from mistakes.
 - Be clear about which parts are this project's work and which come from the engine.
 
@@ -74,24 +84,25 @@ It shows progress per game, then writes one HTML file to open in a browser:
 ```
 Gen 9 OU · 30 games · 14 wins, 16 losses
 
-1. Stayed in against something that beats your Pokémon     about -6 pts per time (± 2)
-   41 times in 22 games, knocked out that turn 19 times
-   Mostly Iron Valiant (14 times)
-   Worst: game 12 turn 8 (-24)   game 3 turn 15 (-19)   ...
-
-2. Never set hazards                                       about -4 pts per time (± 1)
+1. Stayed in against something that beats your Pokémon
+   The opposing Pokémon had a type or a move that hits yours hard, and a teammate was safe to bring in.
+   41 times in 22 of 30 games. Knocked out that turn 19 times.
+   Mostly Iron Valiant (14 times). 1.1 times per win, 1.6 per loss.
+   Game 12, turn 8    You: Shadow Ball    Try: switch to Kingambit
    ...
 
-3. Held Tera while a Pokémon was knocked out               about -15 pts per time (± 6)
+2. Never set hazards
    ...
 
-Also seen often, cost unclear: Switched into a weakness (9 times in 7 games)
+3. Held Tera while a Pokémon was knocked out
+   ...
+
+Also seen: Switched into a weakness (9 times in 7 games)
 
 Luck: 11 crits, misses and lost turns went against you, 8 went your way.
 ```
 
-The numbers above are invented to show the layout. "Points" are percentage points of win chance.
-Each turn links to that replay on Showdown.
+The numbers above are invented to show the layout. Each turn links to that turn of the replay on Showdown.
 
 ## How it works
 
@@ -125,7 +136,7 @@ effective. "Safe" means: not beaten by it, and at 25% health or more **(my call)
 | Never set hazards | a Pokémon that knows a hazard move was out for two or more turns with none up, and you set none all game | the hazard move |
 | Never removed hazards | a Pokémon that knows a removal move was out while hazards were on your side, and you removed none all game | the removal move |
 | Set up at the wrong time | you used a boosting move while the opposing Pokémon beat yours | the best action that isn't a boost |
-| Attacked into an immunity* | your attack did nothing to a Pokémon that was already out when you chose it | the best other action |
+| Attacked into an immunity* | your attack did nothing to a Pokémon that was already out when you chose it | your known attack of another type that the type chart favours most, or the best other action if there is none |
 
 - The Tera and hazard habits count at most once per game, at the first turn they happen.
 - One turn can count toward two habits, because each has its own fix.
@@ -145,11 +156,12 @@ did with the fix.
 - The price is the fix minus the played move, searched one turn deeper than normal and averaged over 16
   dice rolls. It can be negative, and negative prices are kept.
 - It is priced twice: against what the opponent really did, and against what the engine expected them to do.
-  The first is the number shown. It is fair on average, because the opponent chose without knowing the
+  The first counts most. It is fair on average, because the opponent chose without knowing the
   player's choice. The second is only a safety check, because the engine guessed replies poorly in the trial.
 - "Held Tera too long" is the exception, and the two prices swap roles. Its rule picks turns by the very hit that
   Tera would have softened, so the price against the real reply is hindsight. The price against the expected
-  replies is the number shown, and the other one is the safety check.
+  replies counts most, and the other one is the safety check.
+- Neither price is shown. They only decide which turns become examples, and whether the fix is suggested.
 - A Pokémon knocked out before it could move leaves no move in the log. The engine then guesses the move, for
   either side, so turns that went well and turns that went badly are treated alike.
 - A turn that can't be rebuilt still counts toward the habit, but gets no price. A turn where the fix was not
@@ -159,26 +171,30 @@ did with the fix.
 
 This is the only part that touches the engine. Another engine can replace it.
 
-**5. Report.** Ranks habits by total points lost: the average price times the number of priced turns.
+**5. Report.** Ranks habits by the number of games they appear in, then by the number of times. Some habits count at
+most once per game, so ranking by times alone would always put those last **(my call)**.
 
 - A habit must appear in at least 3 different games to be listed **(my call)**.
-- To be ranked, its cost must also be clear: at least 3 priced turns, an average above zero by at least two
-  standard errors, and a safety check above zero too. Otherwise it goes in the "cost unclear" line, without points.
+- The top three are shown in full, and any others in one line.
+- Each habit links to up to 3 example turns. Turns where the fix is worth at least 1 point, and the safety check is
+  not below zero, come first, highest first, with the fix as the suggested move. Other turns can fill the rest,
+  knock-outs first, without a suggestion **(my call)**.
 - The Pokémon it happens to most is named when it makes up a third of the turns or more **(my call)**.
 - Under 15 games, the report warns that patterns may not hold up **(my call)**.
 - Luck is counted from the log: critical hits, misses, and turns lost to paralysis, freezing or flinching.
   Moves that always crit are left out. No win chance is attached to luck, because the engine's own luck
   number failed the trial.
 - Opponents' names are hidden unless `--show-names` is passed **(my call)**. The turn links still
-  lead to public replays that show them, so `--public` removes the links as well, for screenshots
-  and the sample report.
+  lead to public replays that show them, so `--public` removes the links and the player's own name as well, for
+  screenshots and the sample report.
 
 ## Two checks before building the report page
 
 **1. The engine trial (done).** Rebuilding turns and speed passed. The third limit, 7 of 10 flagged
 mistakes making sense, was missed. The player chose to continue with the split described above.
 
-**2. Habits on new games.** The rules above were written after seeing the trial games, so they need games
+**2. Habits on new games (done).** It passed, but the points were dropped for the reasons above.
+The rules above were written after seeing the trial games, so they need games
 that were not used there. On at least three new full games by the player:
 
 - every habit turn must be a fact: the log shows what the rule says it shows, and
@@ -195,10 +211,9 @@ habit happens, which is still useful **(my call)**.
 
 ## Limits the report must state
 
-- Costs are estimates. The opponent's sets are partly guessed.
-- The engine has blind spots, and if it is wrong the same way every time, that can make a habit look
-  more or less costly than it is.
-- Mistakes cost fewer points in games that were already nearly won or lost.
+- A habit is a pattern in the log, and staying in or switching was sometimes still the right play.
+- Suggested moves are the engine's opinion. It partly guesses the opponent's sets, and it has blind spots.
+- Suggestions are made knowing what the opponent did that turn.
 - Only saved public replays are seen, which may not represent all of the player's games.
 
 ## Making it postable

@@ -87,4 +87,5 @@ check allows that, but today no habit would have one.
 
 ## Decision
 
-Not made yet. The report page waits for the player's choice.
+Build the report without points, as recommended. The player chose this on 2026-12-27, and the
+[design](specs/2026-12-26-recurring-mistakes-design.md) was revised to match.
