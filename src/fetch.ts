@@ -18,9 +18,14 @@ export function sideOf(replay: Pick<ReplayData, 'players'>, user: string): Side 
   return index === 0 ? 'p1' : index === 1 ? 'p2' : null;
 }
 
-/** A game worth reading: the user played it and it reached turn 5. */
+/** A replay can be saved while the game is still being played. Only a finished one has a result line. */
+function isFinished(replay: ReplayData): boolean {
+  return /^\|(win\||tie)/m.test(replay.log);
+}
+
+/** A game worth reading: the user played it, it reached turn 5 and it is over. */
 function isUsable(replay: ReplayData, user: string): boolean {
-  return sideOf(replay, user) !== null && /^\|turn\|5\r?$/m.test(replay.log);
+  return sideOf(replay, user) !== null && /^\|turn\|5\r?$/m.test(replay.log) && isFinished(replay);
 }
 
 function isReplay(data: unknown): data is ReplayData {
@@ -89,11 +94,12 @@ export async function findGames(options: {
       if (!SAFE_ID.test(id)) continue;
       const path = join(dir, `${id}.json`);
       let replay = await readReplay(path);
-      if (!replay) {
+      if (!replay || !isFinished(replay)) {
         const data = await request(`${SITE}/${id}.json`);
         if (isReplay(data)) {
           replay = data;
-          await saveJson(path, replay);
+          // Not saved while unfinished, so that a later run picks up the finished game.
+          if (isFinished(replay)) await saveJson(path, replay);
         } else if (Array.isArray(await request(searchUrl))) {
           skipped++;   // search still answers, so only this replay is at fault
         } else {
@@ -124,7 +130,7 @@ export async function findGames(options: {
   if (!games.length && !offline && !skipped) {
     // `seen` is empty only when the search itself returned nothing.
     notices.push(seen.size
-      ? `${user} has public Gen 9 OU replays, but none reached turn 5.`
+      ? `${user} has public Gen 9 OU replays, but none is a finished game that reached turn 5.`
       : `No public Gen 9 OU replays found for ${user}. Only battles saved as public replays can be read.`);
   }
   return { games, notice: notices.join(' ') || null };

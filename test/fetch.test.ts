@@ -1,6 +1,6 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ReplayData } from '@fulllifegames/replay-core';
@@ -11,8 +11,10 @@ const SITE = 'https://replay.pokemonshowdown.com';
 /** A made-up replay. A higher `n` is a newer game. */
 const replay = (n: number, turns = 5, players = ['Some One', 'Rival']): ReplayData => ({
   id: `gen9ou-${n}`, format: '[Gen 9] OU', formatid: 'gen9ou', players, uploadtime: 1000 + n, views: 0,
-  log: Array.from({ length: turns }, (_, i) => `|turn|${i + 1}`).join('\n'),
+  log: [...Array.from({ length: turns }, (_, i) => `|turn|${i + 1}`), '|win|Rival'].join('\n'),
 });
+/** The same game while it is still being played: no result line yet. */
+const unfinished = (n: number): ReplayData => ({ ...replay(n), log: replay(n).log.replace('\n|win|Rival', '') });
 
 interface Site {
   replays: ReplayData[];                  // newest first
@@ -139,7 +141,7 @@ test('nothing found explains why', async t => {
 test('only short games says none reached turn 5', async t => {
   const found = await run(await tempDir(t), fakeSite({ replays: [replay(2, 4), replay(1, 1)] }).fetchJson);
   assert.deepEqual(found.games, []);
-  assert.equal(found.notice, 'someone has public Gen 9 OU replays, but none reached turn 5.');
+  assert.equal(found.notice, 'someone has public Gen 9 OU replays, but none is a finished game that reached turn 5.');
 });
 
 test('when every download fails only the skipped replays are mentioned', async t => {
@@ -212,4 +214,35 @@ test('failing partway keeps what was fetched and tops up with saved games', asyn
   const found = await run(dir, site.fetchJson, 2);
   assert.deepEqual(ids(found.games), ['gen9ou-3', 'gen9ou-1']);
   assert.equal(found.notice, 'Could not reach Showdown. Added 1 saved game.');
+});
+
+test('an unfinished game is neither returned nor saved', async t => {
+  const dir = await tempDir(t);
+  const found = await run(dir, fakeSite({ replays: [unfinished(2), replay(1)] }).fetchJson);
+  assert.deepEqual(ids(found.games), ['gen9ou-1']);
+  assert.equal(found.notice, null);
+  assert.deepEqual(await readdir(dir), ['gen9ou-1.json']);
+});
+
+test('a game finished later under the same id is read, and a tie is a finished game', async t => {
+  const dir = await tempDir(t);
+  const first = await run(dir, fakeSite({ replays: [unfinished(1)] }).fetchJson);
+  assert.equal(first.notice, 'someone has public Gen 9 OU replays, but none is a finished game that reached turn 5.');
+  const tied = { ...unfinished(1), log: `${unfinished(1).log}\n|tie` };
+  assert.deepEqual(ids((await run(dir, fakeSite({ replays: [tied] }).fetchJson)).games), ['gen9ou-1']);
+});
+
+test('a saved unfinished game is downloaded again and replaced', async t => {
+  const dir = await tempDir(t);
+  await save(dir, unfinished(1));
+  const found = await run(dir, fakeSite({ replays: [replay(1)] }).fetchJson);
+  assert.deepEqual(found.games, [replay(1)]);
+  assert.deepEqual(JSON.parse(await readFile(join(dir, 'gen9ou-1.json'), 'utf8')), replay(1));
+});
+
+test('a saved unfinished game does not fill in when Showdown is down', async t => {
+  const dir = await tempDir(t);
+  await save(dir, unfinished(1));
+  const found = await run(dir, fakeSite({ replays: [], down: () => true }).fetchJson);
+  assert.deepEqual(found.games, []);
 });
