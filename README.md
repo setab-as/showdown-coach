@@ -34,7 +34,8 @@ The habits it looks for:
 
 ## How it works
 
-1. It downloads your newest public Gen 9 OU replays that reached turn 5, with usage stats and published sets.
+1. It downloads your newest public Gen 9 OU replays of finished games that reached turn 5, with usage stats and
+   published sets.
 2. It checks every turn against its own rules, using only what is in the battle log and your team.
 3. A battle engine rebuilds the turns the rules found, guessing the sets that are hidden, and compares what you
    did with the alternative. It picks the example turns and the suggestion. It never decides what is a habit.
